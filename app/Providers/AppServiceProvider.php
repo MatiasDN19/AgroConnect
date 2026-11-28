@@ -90,5 +90,11 @@ class AppServiceProvider extends ServiceProvider
                 ->by($email.'|'.$request->ip())
                 ->response($buildRateLimitResponse);
         });
+
+        RateLimiter::for('api-social', function (Request $request) use ($buildRateLimitResponse) {
+            return Limit::perMinute(10)
+                ->by($request->ip())
+                ->response($buildRateLimitResponse);
+        });
     }
 }

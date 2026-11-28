@@ -3,13 +3,11 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\CuentaSocial;
 use App\Models\User;
+use App\Services\SocialAuthService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -19,6 +17,8 @@ use Symfony\Component\HttpFoundation\RedirectResponse as SymfonyRedirectResponse
 class SocialController extends Controller
 {
     private const PROVEEDORES_PERMITIDOS = ['google', 'facebook', 'apple'];
+
+    public function __construct(private SocialAuthService $socialAuthService) {}
 
     /**
      * Redirigir al proveedor OAuth.
@@ -53,43 +53,15 @@ class SocialController extends Controller
             ]);
         }
 
-        $cuentaSocial = CuentaSocial::where('proveedor', $proveedor)
-            ->where('proveedor_id', $socialUser->getId())
-            ->first();
+        $resultado = $this->socialAuthService->encontrarOVincularUsuario($proveedor, [
+            'id' => (string) $socialUser->getId(),
+            'email' => $email,
+            'name' => $socialUser->getName(),
+            'nickname' => $socialUser->getNickname(),
+        ]);
 
-        $esNuevo = false;
-
-        if ($cuentaSocial) {
-            $user = $cuentaSocial->usuario;
-        } else {
-            $user = User::where('email', $email)->first();
-
-            if ($user) {
-                if (! $user->hasVerifiedEmail()) {
-                    $user->forceFill(['email_verified_at' => now()])->save();
-                }
-
-                $user->cuentasSociales()->create([
-                    'proveedor' => $proveedor,
-                    'proveedor_id' => $socialUser->getId(),
-                ]);
-            } else {
-                $user = User::create([
-                    'name' => $socialUser->getName() ?: $socialUser->getNickname() ?: 'Usuario',
-                    'email' => $email,
-                    'password' => Hash::make(Str::random(32)),
-                    'email_verified_at' => now(),
-                    'rol' => User::ROL_PRODUCTOR,
-                ]);
-
-                $user->cuentasSociales()->create([
-                    'proveedor' => $proveedor,
-                    'proveedor_id' => $socialUser->getId(),
-                ]);
-
-                $esNuevo = true;
-            }
-        }
+        $user = $resultado['user'];
+        $esNuevo = $resultado['es_nuevo'];
 
         if ($user->estaInhabilitado()) {
             return redirect()->route('login')->withErrors([
@@ -126,6 +98,7 @@ class SocialController extends Controller
 
         $request->user()->update([
             'rol' => $validated['rol'],
+            'rol_pendiente' => false,
         ]);
 
         return redirect()->route('publicaciones.index');
