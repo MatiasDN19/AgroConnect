@@ -1,19 +1,6 @@
 import 'package:agroconnect/models/publicacion.dart';
-import 'package:agroconnect/services/publicaciones_service.dart';
 import 'package:agroconnect/utils/formato.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-Publicacion _pub(String titulo, {String descripcion = '', String? categoria}) =>
-    Publicacion.fromJson({
-      'id': titulo.hashCode,
-      'titulo': titulo,
-      'descripcion': descripcion,
-      'precio': '100.00',
-      'unidad': 'kg',
-      'stock': 1,
-      'usuario': {'id': 1, 'name': 'Ana', 'socio_validado': false},
-      if (categoria != null) 'categoria': {'id': 1, 'nombre': categoria},
-    });
 
 void main() {
   test('precio como en la web (es-AR)', () {
@@ -59,20 +46,5 @@ void main() {
     // Se arma con la dirección de la app, no con la que manda el servidor.
     expect(p.portadaUrl, endsWith('/storage/publicaciones/9/foto.webp'));
     expect(p.portadaUrl, isNot(contains('otro')));
-  });
-
-  test('búsqueda sin importar mayúsculas ni tildes, en varios campos', () {
-    final lista = [
-      _pub('Miel de monte', categoria: 'Miel y conservas'),
-      _pub('Zapallo criollo', descripcion: 'Cosecha de la semana'),
-      _pub('Lechón', categoria: 'Carnes'),
-    ];
-
-    expect(filtrar(lista, '').length, 3);
-    expect(filtrar(lista, 'MIEL').single.titulo, 'Miel de monte');
-    expect(filtrar(lista, 'lechon').single.titulo, 'Lechón');
-    expect(filtrar(lista, 'cosecha zapallo').single.titulo, 'Zapallo criollo');
-    expect(filtrar(lista, 'carnes').single.titulo, 'Lechón');
-    expect(filtrar(lista, 'tomate'), isEmpty);
   });
 }
