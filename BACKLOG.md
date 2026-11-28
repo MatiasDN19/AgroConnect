@@ -208,6 +208,32 @@ Relacionada: KAN-231 (la misma Historia, versión Web) y KAN-85 (selector de rol
 
 </details>
 
+<details>
+<summary>**KAN-352** [frontend] — Frontend Flutter: pantalla de bienvenida e ícono de la app</summary>
+
+Archivos a crear/modificar:
+
+* `mobile/lib/screens/bienvenida_screen.dart` (nuevo) — reemplaza a la pantalla provisoria `inicio_screen.dart` como primera pantalla.
+* `mobile/lib/main.dart` — arrancar en la bienvenida.
+* `mobile/lib/services/sesion_service.dart` (nuevo) — revisar si hay un token guardado y si sigue siendo válido (`GET /api/user`).
+* `mobile/android/app/src/main/res/` — pantalla de arranque del sistema (Android 12+) del mismo azul, e ícono de la app con el logo de AgroConnect (incluido el ícono adaptativo).
+* `mobile/ios/Runner/Assets.xcassets/` — ícono de la app en iOS.
+
+Guía:
+
+1. Fondo con el mismo degradé que el login de la web (`GuestLayout`): de `marca.azul-claro` a `marca.azul-profundo`, en diagonal. Logo, nombre "AgroConnect" (Bricolage Grotesque, en blanco) y un texto de bienvenida, centrados y más grandes que en la pantalla provisoria.
+2. Entrada escalonada: primero el logo (leve zoom de 0,9 a 1 y fundido), después el nombre (sube unos píxeles y aparece) y por último el texto. Unos 600 ms en total, con curvas de salida suave, sin rebotes. Salida: todo se desvanece y se agranda apenas, y la pantalla siguiente entra con un fundido.
+3. Con "reducir animaciones" activado en el celular (`MediaQuery.disableAnimations`), solo fundidos.
+4. Que no sea una espera de adorno: mientras se ve, leer el token guardado y validarlo con `GET /api/user`. Sin token, o con el token vencido, va al login (KAN-232). Con sesión válida, va a la app (inicio del marketplace, KAN-233). Mínimo de ~1,2 s para que la animación se vea; sin máximo artificial. Sin conexión, seguir al login sin trabarse.
+5. Mientras no existan el login y el inicio, pasar a una pantalla provisoria.
+6. Pantalla del sistema en Android 12+: desde Android 12 el sistema muestra el ícono de la app sobre un color liso antes de que arranque Flutter, y no se puede sacar. Configurarla del mismo azul, con el logo, para que se funda con la bienvenida y no se vea un "doble splash" (blanco con el ícono de Flutter → azul).
+7. Ícono de la app con el logo de AgroConnect en Android (incluido el adaptativo, que recorta el ícono en círculo o en otras formas según el celular) e iOS, en lugar del ícono por defecto de Flutter.
+8. Tests de la bienvenida: decide bien adónde ir con y sin sesión, y sin conexión.
+
+Relacionada: KAN-232 (login y registro, adonde lleva la bienvenida), KAN-233 (inicio del marketplace) y KAN-351 (proyecto base).
+
+</details>
+
 ### KAN-235 — Ver los mensajes de error y avisos del sistema en castellano
 
 > Como usuario, quiero que los mensajes de error y avisos que genera el sistema (login incorrecto, campos obligatorios, recuperación de contraseña) estén en castellano, para entender qué pasó sin saber inglés.
