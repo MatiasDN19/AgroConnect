@@ -51,6 +51,9 @@ jobs:
       - name: Run migrations
         run: php artisan migrate --force
 
+      - name: Security audit (Composer)
+        run: composer audit --no-interaction
+
       - name: Check code style (Pint)
         run: ./vendor/bin/pint --test
 
