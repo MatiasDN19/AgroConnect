@@ -67,6 +67,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/solicitudes-compra', [SolicitudCompraController::class, 'index'])->name('solicitudes-compra.index');
     Route::get('/mis-solicitudes', [SolicitudCompraController::class, 'enviadas'])->name('solicitudes-compra.enviadas');
+    Route::patch('/mis-solicitudes/{solicitud}/cancelar', [SolicitudCompraController::class, 'cancelar'])->name('solicitudes-compra.cancelar');
     Route::patch('/solicitudes-compra/{solicitud}', [SolicitudCompraController::class, 'resolve'])->name('solicitudes-compra.resolve');
 
     Route::get('/alertas', [AlertaController::class, 'index'])->name('alertas.index');

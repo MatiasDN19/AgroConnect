@@ -26,4 +26,13 @@ class SolicitudCompraPolicy
     {
         return $user->esAdmin() || $user->id === $solicitud->publicacion->usuario_id;
     }
+
+    /**
+     * Determina si el usuario puede cancelar la solicitud.
+     * Solo el comprador que la creó (KAN-303).
+     */
+    public function cancelar(User $user, SolicitudCompra $solicitud): bool
+    {
+        return $user->id === $solicitud->usuario_id;
+    }
 }

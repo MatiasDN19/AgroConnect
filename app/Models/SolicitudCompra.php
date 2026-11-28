@@ -27,6 +27,8 @@ class SolicitudCompra extends Model
 
     public const ESTADO_RECHAZADA = 'rechazada';
 
+    public const ESTADO_CANCELADA = 'cancelada';
+
     protected function casts(): array
     {
         return [
