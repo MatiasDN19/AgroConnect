@@ -3,6 +3,9 @@
 use App\Models\Categoria;
 use App\Models\Configuracion;
 use App\Models\Publicacion;
+use App\Models\ReferenciaMensual;
+use App\Models\Resena;
+use App\Models\SolicitudCompra;
 use App\Models\User;
 use Illuminate\Database\SQLiteConnection;
 use Illuminate\Http\UploadedFile;
@@ -220,4 +223,189 @@ test('editar una publicacion via api permite borrar, reordenar y agregar fotos',
 
     Storage::disk('public')->assertMissing($ruta1);
     $this->assertDatabaseMissing('publicacion_fotos', ['id' => $foto1->id]);
+});
+
+test('el endpoint api de precio sugerido devuelve exactamente lo mismo que la web incluyendo referencias', function () {
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $categoria = Categoria::factory()->create();
+
+    foreach ([1000, 1200, 1400, 1600, 1800] as $precio) {
+        Publicacion::factory()->create([
+            'categoria_id' => $categoria->id,
+            'precio' => $precio,
+            'unidad' => 'kg',
+            'estado' => Publicacion::ESTADO_ACTIVA,
+        ]);
+    }
+
+    ReferenciaMensual::create([
+        'mes' => now()->startOfMonth()->toDateString(),
+        'categoria_id' => $categoria->id,
+        'producto' => 'Tomate perita',
+        'unidad' => 'kg',
+        'precio_referencia' => 1350,
+    ]);
+
+    $webResponse = $this->actingAs($productor)
+        ->getJson(route('categorias.precio-sugerido', [
+            'categoria' => $categoria->id,
+            'unidad' => 'kg',
+            'titulo' => 'Tomate perita fresco',
+        ]));
+    $webResponse->assertOk();
+
+    auth()->logout();
+    Sanctum::actingAs($productor);
+
+    $apiResponse = $this->getJson("/api/categorias/{$categoria->id}/precio-sugerido?unidad=kg&titulo=Tomate%20perita%20fresco");
+    $apiResponse->assertOk();
+    expect($apiResponse->json())->toBe($webResponse->json());
+    $apiResponse->assertJsonPath('referencias.0.coincide', true);
+});
+
+test('el endpoint api del mapa devuelve exactamente lo mismo que la web', function () {
+    $usuario = User::factory()->create();
+    $prodConUbicacion = User::factory()->create([
+        'rol' => User::ROL_PRODUCTOR,
+        'lat' => -25.2458,
+        'lng' => -57.7345,
+    ]);
+    $prodSinUbicacion = User::factory()->create([
+        'rol' => User::ROL_PRODUCTOR,
+        'lat' => null,
+        'lng' => null,
+    ]);
+
+    $pubActiva = Publicacion::factory()->create([
+        'usuario_id' => $prodConUbicacion->id,
+        'titulo' => 'Pomelos mapa',
+        'estado' => Publicacion::ESTADO_ACTIVA,
+    ]);
+    Publicacion::factory()->create([
+        'usuario_id' => $prodConUbicacion->id,
+        'estado' => Publicacion::ESTADO_PAUSADA,
+    ]);
+    Publicacion::factory()->create([
+        'usuario_id' => $prodSinUbicacion->id,
+        'estado' => Publicacion::ESTADO_ACTIVA,
+    ]);
+
+    $webResponse = $this->actingAs($usuario)->getJson(route('publicaciones.mapa'));
+    $webResponse->assertOk();
+
+    auth()->logout();
+    Sanctum::actingAs($usuario);
+
+    $apiResponse = $this->getJson('/api/publicaciones/mapa');
+    $apiResponse->assertOk();
+    expect($apiResponse->json())->toBe($webResponse->json());
+    $apiResponse->assertJsonCount(1);
+    $apiResponse->assertJsonPath('0.id', $pubActiva->id);
+});
+
+test('el endpoint api de mis publicaciones devuelve todos los estados, filtro y resumen y bloquea compradores', function () {
+    $comprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    Sanctum::actingAs($comprador);
+
+    $this->getJson('/api/mis-publicaciones')->assertForbidden();
+
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    Sanctum::actingAs($productor);
+
+    $activa = Publicacion::factory()->create(['usuario_id' => $productor->id, 'estado' => Publicacion::ESTADO_ACTIVA]);
+    $pausada = Publicacion::factory()->create(['usuario_id' => $productor->id, 'estado' => Publicacion::ESTADO_PAUSADA]);
+    $bloqueada = Publicacion::factory()->create([
+        'usuario_id' => $productor->id,
+        'estado' => Publicacion::ESTADO_BLOQUEADA,
+        'motivo_bloqueo' => 'Precio incorrecto',
+    ]);
+    // Publicación de otro productor no debe aparecer
+    Publicacion::factory()->create(['estado' => Publicacion::ESTADO_ACTIVA]);
+
+    SolicitudCompra::create([
+        'publicacion_id' => $activa->id,
+        'usuario_id' => $comprador->id,
+        'cantidad' => 1,
+        'estado' => SolicitudCompra::ESTADO_PENDIENTE,
+    ]);
+
+    $response = $this->getJson('/api/mis-publicaciones');
+    $response->assertOk();
+    $response->assertJsonCount(3, 'data');
+    $response->assertJsonPath('resumen.activas', 1);
+    $response->assertJsonPath('resumen.pausadas', 1);
+    $response->assertJsonPath('resumen.vendidas', 0);
+    $response->assertJsonPath('resumen.bloqueadas', 1);
+    $response->assertJsonPath('resumen.solicitudes_pendientes', 1);
+
+    // Filtro por estado bloqueada incluye motivo_bloqueo
+    $resBloqueada = $this->getJson('/api/mis-publicaciones?estado=bloqueada');
+    $resBloqueada->assertOk();
+    $resBloqueada->assertJsonCount(1, 'data');
+    $resBloqueada->assertJsonPath('data.0.id', $bloqueada->id);
+    $resBloqueada->assertJsonPath('data.0.motivo_bloqueo', 'Precio incorrecto');
+
+    // Filtro por pausada
+    $resPausada = $this->getJson('/api/mis-publicaciones?estado=pausada');
+    $resPausada->assertOk();
+    $resPausada->assertJsonCount(1, 'data');
+    $resPausada->assertJsonPath('data.0.id', $pausada->id);
+});
+
+test('el endpoint api de perfil publico de productor no expone email telefono ni coordenadas y devuelve 404 para no productores o inhabilitados', function () {
+    $lector = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    Sanctum::actingAs($lector);
+
+    $productor = User::factory()->create([
+        'rol' => User::ROL_PRODUCTOR,
+        'name' => 'Don Raúl',
+        'email' => 'privado@naineck.test',
+        'telefono' => '3718554433',
+        'localidad' => 'Laguna Naineck',
+        'lat' => -25.2458,
+        'lng' => -57.7345,
+        'numero_socio' => 'SOC-777',
+        'socio_validado' => true,
+    ]);
+
+    $pubActiva = Publicacion::factory()->create([
+        'usuario_id' => $productor->id,
+        'estado' => Publicacion::ESTADO_ACTIVA,
+    ]);
+    Publicacion::factory()->create([
+        'usuario_id' => $productor->id,
+        'estado' => Publicacion::ESTADO_PAUSADA,
+    ]);
+
+    Resena::factory()->create([
+        'publicacion_id' => $pubActiva->id,
+        'usuario_id' => $lector->id,
+        'puntuacion' => 5,
+    ]);
+
+    $response = $this->getJson("/api/productores/{$productor->id}");
+    $response->assertOk();
+    $response->assertJsonCount(1, 'data');
+    $response->assertJsonPath('data.0.id', $pubActiva->id);
+    $response->assertJsonPath('productor.id', $productor->id);
+    $response->assertJsonPath('productor.name', 'Don Raúl');
+    $response->assertJsonPath('productor.socio_validado', true);
+    $response->assertJsonPath('productor.localidad', 'Laguna Naineck');
+    $response->assertJsonPath('cantidad_resenas', 1);
+    $response->assertJsonPath('puntuacion_promedio', 5);
+    $response->assertJsonMissingPath('productor.email');
+    $response->assertJsonMissingPath('productor.telefono');
+    $response->assertJsonMissingPath('productor.lat');
+    $response->assertJsonMissingPath('productor.lng');
+    $response->assertJsonMissingPath('productor.numero_socio');
+
+    // No productor devuelve 404
+    $this->getJson("/api/productores/{$lector->id}")->assertNotFound();
+
+    // Productor inhabilitado devuelve 404
+    $inhabilitado = User::factory()->create([
+        'rol' => User::ROL_PRODUCTOR,
+        'inhabilitado' => true,
+    ]);
+    $this->getJson("/api/productores/{$inhabilitado->id}")->assertNotFound();
 });
