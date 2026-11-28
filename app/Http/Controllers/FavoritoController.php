@@ -19,10 +19,16 @@ class FavoritoController extends Controller
         $favoritos = Favorito::query()
             ->where('usuario_id', $request->user()->id)
             ->with([
-                'publicacion.categoria:id,nombre',
-                'publicacion.usuario:id,name',
+                'publicacion' => fn ($query) => $query
+                    ->withAvg('resenas as puntuacion_promedio', 'puntuacion')
+                    ->with([
+                        'categoria:id,nombre',
+                        'usuario:id,name,socio_validado',
+                        'fotos' => fn ($fotosQuery) => $fotosQuery->orderBy('orden')->limit(1),
+                    ]),
             ])
             ->latest()
+            ->latest('id')
             ->get();
 
         return Inertia::render('Favoritos/Index', [
