@@ -68,7 +68,7 @@ export default function ResenaForm({
                                 />
                                 <span
                                     aria-hidden="true"
-                                    className={`rounded transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 ${
+                                    className={`rounded transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-sky-600 ${
                                         n <= marcadas
                                             ? 'text-amber-400'
                                             : 'text-gray-300'
@@ -102,7 +102,7 @@ export default function ResenaForm({
 
                 <textarea
                     id="comentario"
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    className="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-sky-600 focus:ring-sky-600"
                     rows={3}
                     value={data.comentario}
                     onChange={(e) => setData('comentario', e.target.value)}
