@@ -2284,6 +2284,34 @@ Guía:
 
 </details>
 
+<details>
+<summary>**KAN-351** [frontend] — Frontend Flutter: crear el proyecto base de la app (estructura, tema y cliente de la API)</summary>
+
+Archivos a crear/modificar:
+
+* `mobile/` (nuevo) — proyecto creado con `flutter create --org ar.agroconnect --project-name agroconnect --platforms android,ios mobile`.
+* `mobile/lib/main.dart` — app con el tema de AgroConnect y una pantalla inicial.
+* `mobile/lib/theme/app_theme.dart` — colores de la marca (los mismos tokens de `tailwind.config.js`: azul `#1E88E5`, azul profundo `#0B6AAE`, ámbar `#F0A73C`, tinta `#0F2540`, fondo `#E8EEF5`) y tipografías (Manrope para texto, Bricolage Grotesque para títulos).
+* `mobile/lib/config/env.dart` — URL de la API por entorno.
+* `mobile/lib/services/api_client.dart` — cliente HTTP base.
+* `mobile/lib/services/token_storage.dart` — guardar el token de Sanctum de forma segura.
+* `mobile/lib/{screens,widgets,models}/` — carpetas que usan las demás tareas de Flutter.
+* `mobile/README.md` y `README.md` — cómo instalar Flutter y correr la app.
+
+Guía:
+
+1. La app vive en `mobile/` dentro de este repo (mismas ramas, PRs y Jira que la web). Las demás tareas de Flutter asumen las rutas `lib/screens/...`, `lib/services/...` y `lib/models/...`.
+2. URL de la API con `--dart-define=API_URL=...` (por defecto la de desarrollo). Desde un celular por USB no sirve `localhost`: hay que usar la IP de la PC en la red local, o `adb reverse tcp:80 tcp:80` para que el celu vea el `localhost` de la PC.
+3. `api_client.dart`: agrega `Accept: application/json` y `Authorization: Bearer <token>` a cada pedido, arma la URL completa y convierte las respuestas de error (401, 403, 422, 500 y sin conexión) en excepciones propias que las pantallas puedan mostrar. El manejo completo de esos errores es KAN-329.
+4. `token_storage.dart`: el token se guarda con almacenamiento seguro del sistema (Keystore en Android), no en preferencias comunes.
+5. Dependencias mínimas, consultadas antes de agregarlas: cliente HTTP, almacenamiento seguro y fuentes.
+6. Pantalla inicial simple con el logo y el tema aplicado, para validar que todo anda en un celular real. El login y el registro son KAN-232 y KAN-85.
+7. `flutter analyze` sin errores y el test de ejemplo adaptado a la pantalla inicial.
+
+Relacionada: KAN-128 (login/logout por API con Sanctum), KAN-329 (manejo de errores de la API) y KAN-232 (pantallas de login y registro).
+
+</details>
+
 ### KAN-94 — Exponer endpoint de registro vía API
 
 > Como app móvil (Flutter), quiero registrar un usuario nuevo contra la API, para que un productor o comprador pueda crear su cuenta desde la app sin pasar por la web.
