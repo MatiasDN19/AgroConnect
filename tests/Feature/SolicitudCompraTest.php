@@ -1028,3 +1028,69 @@ test('un comprador puede volver a solicitar compra despues de cancelar su solici
         'estado' => SolicitudCompra::ESTADO_PENDIENTE,
     ]);
 });
+
+// --- Cantidad de Solicitudes Pendientes Compartida en Inertia (KAN-275) ---
+
+test('la cantidad de solicitudes pendientes compartida en inertia cuenta solo las pendientes del productor', function () {
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $otroProductor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $comprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+
+    $pub1 = Publicacion::factory()->create(['usuario_id' => $productor->id]);
+    $pub2 = Publicacion::factory()->create(['usuario_id' => $otroProductor->id]);
+
+    crearSolicitud($comprador, $pub1, SolicitudCompra::ESTADO_PENDIENTE);
+    crearSolicitud(User::factory()->create(), $pub1, SolicitudCompra::ESTADO_PENDIENTE);
+    crearSolicitud(User::factory()->create(), $pub1, SolicitudCompra::ESTADO_ACEPTADA);
+    crearSolicitud(User::factory()->create(), $pub2, SolicitudCompra::ESTADO_PENDIENTE); // de otro productor
+
+    $response = $this->actingAs($productor)->get(route('publicaciones.index'));
+
+    $response->assertOk();
+    $response->assertInertia(fn (Assert $page) => $page
+        ->where('solicitudes_pendientes', 2)
+    );
+});
+
+test('la cantidad de solicitudes pendientes compartida en inertia baja al aceptar o rechazar una solicitud', function () {
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $comprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $publicacion = Publicacion::factory()->create([
+        'usuario_id' => $productor->id,
+        'stock' => 10,
+    ]);
+
+    $solicitud = crearSolicitud($comprador, $publicacion, SolicitudCompra::ESTADO_PENDIENTE);
+
+    $this->actingAs($productor)->get(route('publicaciones.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('solicitudes_pendientes', 1));
+
+    // Aceptar la solicitud
+    $this->actingAs($productor)->patch(route('solicitudes-compra.resolve', $solicitud), [
+        'estado' => SolicitudCompra::ESTADO_ACEPTADA,
+    ]);
+
+    $this->actingAs($productor)->get(route('publicaciones.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('solicitudes_pendientes', 0));
+});
+
+test('la cantidad de solicitudes pendientes compartida en inertia es 0 para compradores, admins e invitados', function () {
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $comprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $admin = User::factory()->create(['rol' => User::ROL_ADMIN]);
+    $publicacion = Publicacion::factory()->create(['usuario_id' => $productor->id]);
+
+    crearSolicitud($comprador, $publicacion, SolicitudCompra::ESTADO_PENDIENTE);
+
+    // Invitado
+    $this->get(route('landing'))
+        ->assertInertia(fn (Assert $page) => $page->where('solicitudes_pendientes', 0));
+
+    // Comprador
+    $this->actingAs($comprador)->get(route('publicaciones.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('solicitudes_pendientes', 0));
+
+    // Admin
+    $this->actingAs($admin)->get(route('publicaciones.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('solicitudes_pendientes', 0));
+});

@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Configuracion;
 use App\Models\Denuncia;
+use App\Models\SolicitudCompra;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -44,6 +45,12 @@ class HandleInertiaRequests extends Middleware
             // Cantidad de alertas no leídas del usuario logueado (KAN-248)
             'alertas_no_leidas' => fn () => $request->user()
                 ? $request->user()->alertas()->where('leida', false)->count()
+                : 0,
+            // Cantidad de solicitudes de compra pendientes del productor en todas las páginas (KAN-275)
+            'solicitudes_pendientes' => fn () => $request->user()?->esProductor()
+                ? SolicitudCompra::where('estado', SolicitudCompra::ESTADO_PENDIENTE)
+                    ->whereHas('publicacion', fn ($q) => $q->where('usuario_id', $request->user()->id))
+                    ->count()
                 : 0,
             // Datos del panel de administración (solo para administradores)
             'admin' => fn () => $request->user()?->esAdmin()
