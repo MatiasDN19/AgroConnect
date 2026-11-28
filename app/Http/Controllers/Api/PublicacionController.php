@@ -172,6 +172,16 @@ class PublicacionController extends Controller
     }
 
     /**
+     * Publicaciones sugeridas para el usuario autenticado según favoritos y reseñas.
+     */
+    public function sugeridas(Request $request): AnonymousResourceCollection
+    {
+        return PublicacionResource::collection(
+            $this->publicacionService->publicacionesSugeridas($request->user())
+        );
+    }
+
+    /**
      * Listado de publicaciones del productor autenticado con resumen por estado.
      */
     public function misPublicaciones(Request $request): AnonymousResourceCollection

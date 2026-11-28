@@ -113,7 +113,7 @@ Los tests viven en `tests/Feature/`, agrupados por tema (`Auth/`, `Policies/`, `
 
 ## App móvil (Flutter)
 
-La app vive en [`mobile/`](mobile/) y usa la misma API que el backend expone en `routes/api.php`. Requisitos, cómo correrla en un celular con el Laravel local y la estructura de carpetas están en [`mobile/README.md`](mobile/README.md).
+La app vive en [`mobile/`](mobile/) y usa la misma API que el backend expone en `routes/api.php`. El contrato completo de los 42 endpoints REST (rutas, parámetros, payloads, recursos JSON y códigos de error) está documentado en [`docs/api-rest.md`](docs/api-rest.md). Requisitos, cómo correrla en un celular con el Laravel local y la estructura de carpetas están en [`mobile/README.md`](mobile/README.md).
 
 ## Estado del proyecto
 
