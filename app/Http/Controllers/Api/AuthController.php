@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Http\Resources\UsuarioResource;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\JsonResponse;
@@ -32,15 +33,7 @@ class AuthController extends Controller
 
         return response()->json([
             'token' => $token,
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'rol' => $user->rol,
-                'telefono' => $user->telefono,
-                'lat' => $user->lat,
-                'lng' => $user->lng,
-            ],
+            'user' => (new UsuarioResource($user))->resolve($request),
         ], 201);
     }
 
@@ -72,15 +65,7 @@ class AuthController extends Controller
 
         return response()->json([
             'token' => $token,
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'rol' => $user->rol,
-                'telefono' => $user->telefono,
-                'lat' => $user->lat,
-                'lng' => $user->lng,
-            ],
+            'user' => (new UsuarioResource($user))->resolve($request),
         ]);
     }
 

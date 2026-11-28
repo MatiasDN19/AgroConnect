@@ -31,13 +31,7 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
-
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
-        }
-
-        $request->user()->save();
+        $request->user()->actualizarPerfil($request->validated());
 
         return Redirect::route('profile.edit');
     }
@@ -68,14 +62,7 @@ class ProfileController extends Controller
      */
     public function updateSocio(UpdateNumeroSocioRequest $request): RedirectResponse
     {
-        $user = $request->user();
-
-        $user->fill([
-            'numero_socio' => $request->validated('numero_socio'),
-            'socio_validado' => false,
-        ]);
-
-        $user->save();
+        $request->user()->solicitarValidacionSocio($request->validated('numero_socio'));
 
         return Redirect::route('profile.edit')->with('status', 'socio-actualizado');
     }

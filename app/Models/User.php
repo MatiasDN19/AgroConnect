@@ -99,6 +99,39 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Actualiza los datos del perfil y reinicia la verificación si cambió el correo.
+     *
+     * @param  array<string, mixed>  $datos
+     */
+    public function actualizarPerfil(array $datos): self
+    {
+        $this->fill($datos);
+
+        if ($this->isDirty('email')) {
+            $this->email_verified_at = null;
+        }
+
+        $this->save();
+
+        return $this;
+    }
+
+    /**
+     * Guarda el número de socio y reinicia la validación hasta que el administrador la apruebe.
+     */
+    public function solicitarValidacionSocio(string $numeroSocio): self
+    {
+        $this->fill([
+            'numero_socio' => $numeroSocio,
+            'socio_validado' => false,
+        ]);
+
+        $this->save();
+
+        return $this;
+    }
+
+    /**
      * Enviar la notificación de verificación de correo electrónico.
      */
     public function sendEmailVerificationNotification(): void
