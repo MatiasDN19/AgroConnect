@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Auditoria;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,6 +36,13 @@ class SocioController extends Controller
             'socio_validado' => true,
         ]);
 
+        Auditoria::registrar(
+            admin: $request->user(),
+            accion: 'validar_socio',
+            auditable: $usuario,
+            ipORequest: $request
+        );
+
         return back()->with('success', 'Solicitud de socio aceptada exitosamente.');
     }
 
@@ -47,6 +55,13 @@ class SocioController extends Controller
             'numero_socio' => null,
             'socio_validado' => false,
         ]);
+
+        Auditoria::registrar(
+            admin: $request->user(),
+            accion: 'rechazar_socio',
+            auditable: $usuario,
+            ipORequest: $request
+        );
 
         return back()->with('success', 'Solicitud de socio rechazada exitosamente.');
     }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BloquearPublicacionRequest;
+use App\Models\Auditoria;
 use App\Models\Categoria;
 use App\Models\Publicacion;
 use Illuminate\Http\RedirectResponse;
@@ -53,12 +54,25 @@ class PublicacionModeracionController extends Controller
      */
     public function bloquear(BloquearPublicacionRequest $request, Publicacion $publicacion): RedirectResponse
     {
+        $motivo = $request->validated('motivo');
+
         $publicacion->update([
             'estado' => Publicacion::ESTADO_BLOQUEADA,
-            'motivo_bloqueo' => $request->validated('motivo'),
+            'motivo_bloqueo' => $motivo,
             'bloqueada_por' => $request->user()->id,
             'bloqueada_at' => now(),
         ]);
+
+        Auditoria::registrar(
+            admin: $request->user(),
+            accion: 'bloquear_publicacion',
+            auditable: $publicacion,
+            detalle: [
+                'motivo' => $motivo,
+                'titulo' => $publicacion->titulo,
+            ],
+            ipORequest: $request
+        );
 
         return back()->with('success', 'Publicación bloqueada exitosamente.');
     }
@@ -75,6 +89,16 @@ class PublicacionModeracionController extends Controller
             'bloqueada_at' => null,
         ]);
 
+        Auditoria::registrar(
+            admin: request()->user(),
+            accion: 'desbloquear_publicacion',
+            auditable: $publicacion,
+            detalle: [
+                'titulo' => $publicacion->titulo,
+            ],
+            ipORequest: request()
+        );
+
         return back()->with('success', 'Publicación desbloqueada correctamente (quedó en estado pausada).');
     }
 
@@ -83,8 +107,22 @@ class PublicacionModeracionController extends Controller
      */
     public function destroy(Publicacion $publicacion): RedirectResponse
     {
+        $titulo = $publicacion->titulo;
+        $id = $publicacion->id;
+
         $publicacion->fotos->each->delete();
         $publicacion->delete();
+
+        Auditoria::registrar(
+            admin: request()->user(),
+            accion: 'eliminar_publicacion',
+            auditable: null,
+            detalle: [
+                'publicacion_id' => $id,
+                'titulo' => $titulo,
+            ],
+            ipORequest: request()
+        );
 
         return back()->with('success', 'Publicación eliminada correctamente.');
     }

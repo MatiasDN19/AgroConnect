@@ -6,6 +6,7 @@ use App\Http\Requests\StoreDenunciaRequest;
 use App\Http\Requests\UpdateDenunciaRequest;
 use App\Mail\NuevaAlertaMail;
 use App\Models\Alerta;
+use App\Models\Auditoria;
 use App\Models\Denuncia;
 use App\Models\Publicacion;
 use App\Services\PushNotificationService;
@@ -67,6 +68,17 @@ class DenunciaController extends Controller
         // Generar alertas ante la resolución de la denuncia (KAN-73)
         $estado = $denuncia->estado;
         if (in_array($estado, [Denuncia::ESTADO_REVISADA, Denuncia::ESTADO_DESCARTADA])) {
+            Auditoria::registrar(
+                admin: $request->user(),
+                accion: 'resolver_denuncia',
+                auditable: $denuncia,
+                detalle: [
+                    'estado' => $estado,
+                    'publicacion_id' => $denuncia->publicacion_id,
+                ],
+                ipORequest: $request
+            );
+
             $tituloPublicacion = $denuncia->publicacion?->titulo ?? 'tu publicación';
 
             // Alerta al denunciante
