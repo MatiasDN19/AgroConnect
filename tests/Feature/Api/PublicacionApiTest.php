@@ -409,3 +409,38 @@ test('el endpoint api de perfil publico de productor no expone email telefono ni
     ]);
     $this->getJson("/api/productores/{$inhabilitado->id}")->assertNotFound();
 });
+
+test('el endpoint api de publicaciones sugeridas devuelve publicaciones activas ajenas priorizando socios validados', function () {
+    $comprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    Sanctum::actingAs($comprador);
+
+    $productorSocio = User::factory()->create([
+        'rol' => User::ROL_PRODUCTOR,
+        'socio_validado' => true,
+    ]);
+    $productorNoSocio = User::factory()->create([
+        'rol' => User::ROL_PRODUCTOR,
+        'socio_validado' => false,
+    ]);
+
+    $pubSocio = Publicacion::factory()->create([
+        'usuario_id' => $productorSocio->id,
+        'estado' => Publicacion::ESTADO_ACTIVA,
+        'created_at' => now()->subDays(3),
+    ]);
+    $pubNoSocio = Publicacion::factory()->create([
+        'usuario_id' => $productorNoSocio->id,
+        'estado' => Publicacion::ESTADO_ACTIVA,
+        'created_at' => now()->subDay(),
+    ]);
+    Publicacion::factory()->create([
+        'usuario_id' => $comprador->id,
+        'estado' => Publicacion::ESTADO_ACTIVA,
+    ]);
+
+    $response = $this->getJson('/api/publicaciones/sugeridas');
+    $response->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.id', $pubSocio->id)
+        ->assertJsonPath('data.1.id', $pubNoSocio->id);
+});

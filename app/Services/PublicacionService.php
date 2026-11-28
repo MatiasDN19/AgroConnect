@@ -9,6 +9,7 @@ use App\Models\ReferenciaMensual;
 use App\Models\Resena;
 use App\Models\SolicitudCompra;
 use App\Models\User;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
@@ -326,5 +327,51 @@ class PublicacionService
             'promedio_resenas' => $promedioResenas,
             'cantidad_resenas' => $cantidadResenas,
         ];
+    }
+
+    /**
+     * Publicaciones sugeridas para el usuario autenticado basadas en su historial
+     * (categorías de favoritos o reseñas), priorizando socios validados del Consorcio.
+     */
+    public function publicacionesSugeridas(?User $user): LengthAwarePaginator
+    {
+        $categoriasDeInteres = collect();
+
+        if ($user) {
+            $categoriasFavoritos = $user->favoritos()
+                ->with('publicacion:id,categoria_id')
+                ->get()
+                ->pluck('publicacion.categoria_id')
+                ->filter();
+
+            $categoriasResenas = $user->resenas()
+                ->with('publicacion:id,categoria_id')
+                ->get()
+                ->pluck('publicacion.categoria_id')
+                ->filter();
+
+            $categoriasDeInteres = $categoriasFavoritos->merge($categoriasResenas)->unique();
+        }
+
+        $query = Publicacion::query()
+            ->where('publicaciones.estado', Publicacion::ESTADO_ACTIVA)
+            ->when($user, fn ($q) => $q->where('publicaciones.usuario_id', '!=', $user->id));
+
+        if ($categoriasDeInteres->isNotEmpty()) {
+            $query->whereIn('publicaciones.categoria_id', $categoriasDeInteres);
+        }
+
+        return $query
+            ->orderByDesc(
+                User::selectRaw('COALESCE(socio_validado, 0)')->whereColumn('users.id', 'publicaciones.usuario_id')
+            )
+            ->latest('publicaciones.created_at')
+            ->with([
+                'categoria:id,nombre',
+                'usuario:id,name,telefono,localidad,socio_validado',
+                'fotos' => fn ($q) => $q->orderBy('orden')->limit(1),
+            ])
+            ->withAvg('resenas as puntuacion_promedio', 'puntuacion')
+            ->paginate(10);
     }
 }
