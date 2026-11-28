@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\DenunciaController;
 use App\Http\Controllers\Api\FavoritoController;
+use App\Http\Controllers\Api\PerfilController;
 use App\Http\Controllers\Api\PlanNutrirController;
 use App\Http\Controllers\Api\ProductorController;
 use App\Http\Controllers\Api\PublicacionController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Api\PushTokenController;
 use App\Http\Controllers\Api\ResenaController;
 use App\Http\Controllers\Api\SolicitudCompraController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
+use App\Http\Resources\UsuarioResource;
 use App\Models\Publicacion;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -26,8 +28,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/email/verification-notification', [EmailVerificationNotificationController::class, 'store'])->middleware('throttle:6,1');
 
     Route::get('/user', function (Request $request) {
-        return $request->user();
+        return response()->json((new UsuarioResource($request->user()))->resolve($request));
     });
+
+    Route::get('/perfil', [PerfilController::class, 'show']);
+    Route::patch('/perfil', [PerfilController::class, 'update']);
+    Route::patch('/perfil/socio', [PerfilController::class, 'solicitarSocio']);
 
     Route::get('/publicaciones', [PublicacionController::class, 'index']);
     Route::get('/publicaciones/sugeridas', [PublicacionController::class, 'sugeridas']);
