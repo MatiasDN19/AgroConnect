@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
@@ -64,13 +65,13 @@ class _CampoAuthState extends State<CampoAuth> {
 
     final iconoEstado = switch (widget.estado) {
       EstadoCampo.ok => const Icon(
-        Icons.check_circle_rounded,
+        LucideIcons.circleCheck,
         color: AppColors.exito,
         size: 20,
         semanticLabel: 'Correcto',
       ),
       EstadoCampo.error => const Icon(
-        Icons.error_rounded,
+        LucideIcons.circleX,
         color: AppColors.error,
         size: 20,
         semanticLabel: 'Con error',
@@ -127,9 +128,7 @@ class _CampoAuthState extends State<CampoAuth> {
                             ? 'Ocultar contraseña'
                             : 'Mostrar contraseña',
                         icon: Icon(
-                          _visible
-                              ? Icons.visibility_off_rounded
-                              : Icons.visibility_rounded,
+                          _visible ? LucideIcons.eyeOff : LucideIcons.eye,
                           color: AppColors.texto2,
                         ),
                         onPressed: () => setState(() => _visible = !_visible),

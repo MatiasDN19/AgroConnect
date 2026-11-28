@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
@@ -49,9 +50,7 @@ class ChecklistContrasena extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      cumple
-                          ? Icons.check_circle_rounded
-                          : Icons.radio_button_unchecked_rounded,
+                      cumple ? LucideIcons.circleCheck : LucideIcons.circle,
                       size: 16,
                       color: cumple
                           ? const Color(0xFF15803D)

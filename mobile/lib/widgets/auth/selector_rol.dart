@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/usuario.dart';
@@ -22,13 +23,13 @@ class SelectorRol extends StatelessWidget {
       valor: Roles.productor,
       titulo: 'Productor',
       descripcion: 'Publico lo que produzco y recibo pedidos.',
-      icono: Icons.eco_rounded,
+      icono: LucideIcons.sprout,
     ),
     (
       valor: Roles.comprador,
       titulo: 'Comprador',
       descripcion: 'Busco productos y contacto a productores.',
-      icono: Icons.shopping_basket_rounded,
+      icono: LucideIcons.shoppingBasket,
     ),
   ];
 
@@ -132,7 +133,7 @@ class _Opcion extends StatelessWidget {
                       opacity: elegida ? 1 : 0,
                       duration: const Duration(milliseconds: 150),
                       child: const Icon(
-                        Icons.check_circle_rounded,
+                        LucideIcons.circleCheck,
                         size: 18,
                         color: AppColors.azulProfundo,
                       ),

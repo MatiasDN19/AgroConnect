@@ -10,15 +10,14 @@ import '../../utils/validaciones.dart';
 import '../../widgets/auth/campo_auth.dart';
 import '../../widgets/auth/layout_auth.dart';
 import '../../widgets/auth/partes_auth.dart';
-import '../sesion_provisoria_screen.dart';
+import '../marketplace/home_screen.dart';
 import 'register_screen.dart';
 
-/// Qué pantalla abrir después de ingresar o registrarse. Hasta que exista el
-/// inicio del marketplace (KAN-233) es una pantalla provisoria.
+/// Qué pantalla abrir después de ingresar o registrarse (en los tests se
+/// reemplaza por una simple).
 typedef PantallaDeLaApp = Widget Function(Usuario usuario);
 
-Widget pantallaProvisoria(Usuario usuario) =>
-    SesionProvisoriaScreen(usuario: usuario);
+Widget pantallaInicio(Usuario usuario) => HomeScreen(usuario: usuario);
 
 /// Va a la app y saca del historial las pantallas de cuenta: con "atrás" no
 /// se vuelve al login.
@@ -35,11 +34,7 @@ Map<String, String> erroresPorCampo(ErrorValidacion e) => {
 
 /// Ingresar (KAN-232). Mismos textos y validación que el login de la web.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({
-    super.key,
-    this.auth,
-    this.alIngresar = pantallaProvisoria,
-  });
+  const LoginScreen({super.key, this.auth, this.alIngresar = pantallaInicio});
 
   final AuthService? auth;
   final PantallaDeLaApp alIngresar;

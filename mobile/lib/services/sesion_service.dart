@@ -19,21 +19,31 @@ class SesionService {
   final ApiClient _api;
 
   /// La bienvenida no puede quedarse trabada esperando a un servidor que no
-  /// contesta: si tarda más que esto, se sigue al login.
+  /// contesta: si tarda más que esto, se sigue igual.
   static const esperaMaxima = Duration(seconds: 5);
 
+  /// Al login solo si no hay sesión o el servidor dice que ya no sirve
+  /// (venció o la cuenta fue inhabilitada). Si el servidor no contesta (sin
+  /// señal en el campo, demora, error), se entra igual: el inicio avisa y deja
+  /// reintentar. Mandar al login ahí sería pedir la contraseña sin motivo, y
+  /// ingresar tampoco andaría sin conexión.
   Future<DestinoInicial> destinoAlAbrir() async {
     final token = await _api.tokens.leer();
     if (token == null) return DestinoInicial.login;
 
     try {
-      // Si el token venció, ApiClient tira SesionVencida y ya lo borra.
       await _api.get('/user').timeout(esperaMaxima);
       return DestinoInicial.app;
+    } on SesionVencida {
+      // ApiClient ya borró el token.
+      return DestinoInicial.login;
+    } on CuentaInhabilitada {
+      await _api.tokens.borrar();
+      return DestinoInicial.login;
     } on ApiException {
-      return DestinoInicial.login;
+      return DestinoInicial.app;
     } on TimeoutException {
-      return DestinoInicial.login;
+      return DestinoInicial.app;
     }
   }
 }
