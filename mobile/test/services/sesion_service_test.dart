@@ -64,9 +64,22 @@ void main() {
     expect(tokens.token, isNull);
   });
 
-  test('sin conexión va al login', () async {
+  test('con sesión guardada y sin conexión entra igual (no pide la '
+      'contraseña) y conserva el token', () async {
+    final tokens = TokensEnMemoria('abc');
     final servidor = MockClient(
       (_) async => throw http.ClientException('Connection refused'),
+    );
+
+    final destino = await servicio(tokens, servidor).destinoAlAbrir();
+
+    expect(destino, DestinoInicial.app);
+    expect(tokens.token, 'abc');
+  });
+
+  test('con sesión guardada y el servidor con error, entra igual', () async {
+    final servidor = MockClient(
+      (_) async => http.Response('<html>Server Error</html>', 500),
     );
 
     final destino = await servicio(
@@ -74,6 +87,24 @@ void main() {
       servidor,
     ).destinoAlAbrir();
 
+    expect(destino, DestinoInicial.app);
+  });
+
+  test('cuenta inhabilitada: al login y borra el token', () async {
+    final tokens = TokensEnMemoria('abc');
+    final servidor = MockClient(
+      (_) async => http.Response(
+        jsonEncode({
+          'message': 'Tu cuenta fue inhabilitada.',
+          'code': 'cuenta_inhabilitada',
+        }),
+        403,
+      ),
+    );
+
+    final destino = await servicio(tokens, servidor).destinoAlAbrir();
+
     expect(destino, DestinoInicial.login);
+    expect(tokens.token, isNull);
   });
 }

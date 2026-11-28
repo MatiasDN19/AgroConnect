@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../services/sesion_service.dart';
 import '../theme/app_theme.dart';
 import 'auth/login_screen.dart';
-import 'sesion_provisoria_screen.dart';
+import 'marketplace/home_screen.dart';
 
 /// Primera pantalla de la app (KAN-352): el degradé de la web con el logo,
 /// el nombre y el lema, que entran escalonados. Mientras se ve, revisa si hay
@@ -14,7 +14,7 @@ class BienvenidaScreen extends StatefulWidget {
   const BienvenidaScreen({
     super.key,
     this.sesion,
-    this.pantallaPara = _pantallaProvisoria,
+    this.pantallaPara = _pantallaSegunDestino,
     this.tiempoDeLectura = const Duration(milliseconds: 1600),
   });
 
@@ -29,12 +29,11 @@ class BienvenidaScreen extends StatefulWidget {
   /// se espera a eso, pero no se suma una demora extra.
   final Duration tiempoDeLectura;
 
-  // Sin sesión, al login (KAN-232). Con sesión, a la app: hasta que exista el
-  // inicio del marketplace (KAN-233), una pantalla provisoria.
-  static Widget _pantallaProvisoria(DestinoInicial destino) =>
+  // Sin sesión, al login (KAN-232). Con sesión, al inicio (KAN-233).
+  static Widget _pantallaSegunDestino(DestinoInicial destino) =>
       switch (destino) {
         DestinoInicial.login => const LoginScreen(),
-        DestinoInicial.app => const SesionProvisoriaScreen(),
+        DestinoInicial.app => const HomeScreen(),
       };
 
   @override

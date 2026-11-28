@@ -16,7 +16,7 @@ class RegisterScreen extends StatefulWidget {
   const RegisterScreen({
     super.key,
     this.auth,
-    this.alIngresar = pantallaProvisoria,
+    this.alIngresar = pantallaInicio,
   });
 
   final AuthService? auth;
