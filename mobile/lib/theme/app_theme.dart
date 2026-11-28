@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Colores de la marca: los mismos tokens que `tailwind.config.js` de la web.
@@ -31,6 +32,24 @@ class AppFonts {
 /// Tema de la app: el equivalente al sistema visual de la web (KAN-211).
 class AppTheme {
   AppTheme._();
+
+  /// Barras del sistema (estado arriba, navegación abajo) transparentes, con
+  /// íconos oscuros para los fondos claros de la app.
+  static const barrasSistema = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark, // Android
+    statusBarBrightness: Brightness.light, // iOS (al revés que Android)
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.dark,
+    systemNavigationBarContrastEnforced: false,
+  );
+
+  /// Lo mismo con íconos blancos, para fondos oscuros (la bienvenida).
+  static final barrasSistemaClaras = barrasSistema.copyWith(
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+    systemNavigationBarIconBrightness: Brightness.light,
+  );
 
   static ThemeData get claro {
     final colores = ColorScheme.fromSeed(
