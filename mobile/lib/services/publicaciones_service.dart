@@ -8,17 +8,22 @@ class PublicacionesService {
 
   final ApiClient _api;
 
-  /// Publicaciones activas (los socios primero, después las más recientes).
-  ///
-  /// La API todavía no pagina ni busca (KAN-309): trae todas las activas y
-  /// la búsqueda se hace en el celular con [filtrar]. Cuando entre KAN-309,
-  /// acá se suman `q` y `page` y la pantalla casi no cambia.
-  Future<List<Publicacion>> listar({int? categoriaId}) async {
+  /// Una página del catálogo (12 publicaciones activas, los socios primero).
+  /// [busqueda] la hace el servidor, en el título y la descripción (KAN-309).
+  Future<PaginaPublicaciones> listar({
+    int pagina = 1,
+    int? categoriaId,
+    String busqueda = '',
+  }) async {
     final respuesta = await _api.get(
       '/publicaciones',
-      query: {if (categoriaId != null) 'categoria_id': '$categoriaId'},
+      query: {
+        'page': '$pagina',
+        if (categoriaId != null) 'categoria_id': '$categoriaId',
+        if (busqueda.trim().isNotEmpty) 'q': busqueda.trim(),
+      },
     ) as Map<String, dynamic>;
-    return _lista(respuesta['data']);
+    return PaginaPublicaciones.fromJson(respuesta);
   }
 
   /// El detalle: todas las fotos, la descripción completa y las reseñas.
@@ -62,33 +67,43 @@ class PublicacionesService {
   ];
 }
 
-/// Búsqueda en el celular sobre lo ya cargado, mientras la API no busque
-/// (KAN-309): título, descripción, categoría o productor, sin importar
-/// mayúsculas ni tildes.
-List<Publicacion> filtrar(List<Publicacion> publicaciones, String busqueda) {
-  final palabras = sinTildes(busqueda)
-      .split(RegExp(r'\s+'))
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (palabras.isEmpty) return publicaciones;
+/// Una página del listado: las publicaciones, en qué página estamos, cuántas
+/// hay en total y las categorías con su cantidad.
+class PaginaPublicaciones {
+  const PaginaPublicaciones({
+    required this.publicaciones,
+    required this.pagina,
+    required this.ultimaPagina,
+    required this.total,
+    this.categorias = const [],
+  });
 
-  return publicaciones.where((p) {
-    final texto = sinTildes(
-      '${p.titulo} ${p.descripcion} ${p.categoria?.nombre ?? ''} '
-      '${p.productor.nombre}',
+  factory PaginaPublicaciones.fromJson(Map<String, dynamic> json) {
+    final meta = json['meta'];
+    final publicaciones = [
+      for (final p in json['data'] as List)
+        Publicacion.fromJson(p as Map<String, dynamic>),
+    ];
+    // Sin `meta` (una respuesta sin paginar), es todo en una sola página.
+    final datos = meta is Map<String, dynamic> ? meta : const {};
+    return PaginaPublicaciones(
+      publicaciones: publicaciones,
+      pagina: (datos['current_page'] as num?)?.toInt() ?? 1,
+      ultimaPagina: (datos['last_page'] as num?)?.toInt() ?? 1,
+      total: (datos['total'] as num?)?.toInt() ?? publicaciones.length,
+      categorias: [
+        if (json['categorias'] is List)
+          for (final c in json['categorias'] as List)
+            Categoria.fromJson(c as Map<String, dynamic>),
+      ],
     );
-    return palabras.every(texto.contains);
-  }).toList();
-}
-
-String sinTildes(String texto) {
-  const con = 'áéíóúüñ';
-  const sin = 'aeiouun';
-  final minusculas = texto.toLowerCase();
-  final buffer = StringBuffer();
-  for (final letra in minusculas.split('')) {
-    final i = con.indexOf(letra);
-    buffer.write(i == -1 ? letra : sin[i]);
   }
-  return buffer.toString();
+
+  final List<Publicacion> publicaciones;
+  final int pagina;
+  final int ultimaPagina;
+  final int total;
+  final List<Categoria> categorias;
+
+  bool get hayMas => pagina < ultimaPagina;
 }

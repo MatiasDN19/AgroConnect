@@ -41,11 +41,16 @@ Map<String, dynamic> _pub(int id, String titulo, int categoriaId) => {
   'fotos': [],
 };
 
-/// Servidor falso con lo que pide el inicio. [sugeridasFallan] simula el
-/// error 500 que hoy tiene /api/publicaciones/sugeridas.
+/// Servidor falso con lo que pide el inicio. El listado pagina de a
+/// [porPagina] y busca con `q` como la API (KAN-309); [extras] suma
+/// publicaciones para tener varias páginas. [demoraPorBusqueda] hace que la
+/// respuesta de una búsqueda tarde (para probar respuestas desordenadas).
 ({ApiClient api, List<http.Request> pedidos}) _servidor({
   bool sugeridasFallan = false,
   bool listadoFalla = false,
+  int extras = 0,
+  int porPagina = 12,
+  Map<String, Duration> demoraPorBusqueda = const {},
 }) {
   final pedidos = <http.Request>[];
   final cliente = MockClient((pedido) async {
@@ -70,18 +75,58 @@ Map<String, dynamic> _pub(int id, String titulo, int categoriaId) => {
     }
     if (ruta.endsWith('/publicaciones')) {
       if (listadoFalla) throw http.ClientException('Connection refused');
-      final categoria = pedido.url.queryParameters['categoria_id'];
+      final params = pedido.url.queryParameters;
+      final q = (params['q'] ?? '').toLowerCase();
+      final demora = demoraPorBusqueda[q];
+      if (demora != null) await Future<void>.delayed(demora);
+
       final todas = [
         _pub(1, 'Zapallo criollo', 1),
         _pub(2, 'Tomate perita', 1),
         _pub(3, 'Naranja de jugo', 2),
+        for (var i = 0; i < extras; i++) _pub(100 + i, 'Producto ${i + 1}', 1),
       ];
+      int categoriaDe(Map<String, dynamic> p) =>
+          (p['categoria'] as Map)['id'] as int;
+      final filtradas = todas.where((p) {
+        final enCategoria =
+            params['categoria_id'] == null ||
+            '${categoriaDe(p)}' == params['categoria_id'];
+        final coincide = (p['titulo'] as String).toLowerCase().contains(q);
+        return enCategoria && coincide;
+      }).toList();
+
+      final pagina = int.parse(params['page'] ?? '1');
+      final ultima = filtradas.isEmpty
+          ? 1
+          : ((filtradas.length - 1) ~/ porPagina) + 1;
       return json({
-        'data': categoria == null
-            ? todas
-            : todas
-                  .where((p) => '${(p['categoria'] as Map)['id']}' == categoria)
-                  .toList(),
+        'data': filtradas
+            .skip((pagina - 1) * porPagina)
+            .take(porPagina)
+            .toList(),
+        'meta': {
+          'current_page': pagina,
+          'last_page': ultima,
+          'per_page': porPagina,
+          'total': filtradas.length,
+        },
+        'categorias': [
+          {
+            'id': 1,
+            'nombre': 'Verduras',
+            'publicaciones_count': todas
+                .where((p) => categoriaDe(p) == 1)
+                .length,
+          },
+          {
+            'id': 2,
+            'nombre': 'Frutas',
+            'publicaciones_count': todas
+                .where((p) => categoriaDe(p) == 2)
+                .length,
+          },
+        ],
       });
     }
     if (ruta.endsWith('/categorias')) {
@@ -127,6 +172,16 @@ Widget _inicio(Usuario usuario, ApiClient api) => app(
 
 /// La lista principal del inicio (también hay filas que se deslizan de costado).
 final _principal = find.byType(Scrollable).first;
+
+/// Deja pasar la espera de la búsqueda (400 ms) y que termine de cargar.
+Future<void> esperarBusqueda(WidgetTester tester) async {
+  await tester.pump(esperaBusqueda);
+  await tester.pumpAndSettle();
+}
+
+/// Cantidad de pedidos al listado (sin contar sugeridos ni el detalle).
+int pedidosAlListado(List<http.Request> pedidos) =>
+    pedidos.where((p) => p.url.path.endsWith('/publicaciones')).length;
 
 void main() {
   testWidgets('saludo, categorías, Plan Nutrir y catálogo del productor', (
@@ -199,7 +254,7 @@ void main() {
     await tester.pumpWidget(_inicio(_comprador, s.api));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.bySemanticsLabel('Frutas'));
+    await tester.tap(find.bySemanticsLabel(RegExp('^Frutas')));
     await tester.pumpAndSettle();
 
     expect(s.pedidos.last.url.queryParameters['categoria_id'], '2');
@@ -221,7 +276,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'tomate');
-    await tester.pumpAndSettle();
+    await esperarBusqueda(tester);
     await tester.scrollUntilVisible(
       find.text('Tomate perita'),
       300,
@@ -232,7 +287,7 @@ void main() {
     expect(find.text('Sugeridos para vos'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'palta');
-    await tester.pumpAndSettle();
+    await esperarBusqueda(tester);
     await tester.scrollUntilVisible(
       find.text('No encontramos publicaciones con “palta”.'),
       300,
@@ -296,5 +351,101 @@ void main() {
     expect(find.byType(PublicacionDetailScreen), findsOneWidget);
     expect(find.text('Zapallos de la chacra.'), findsOneWidget);
     expect(s.pedidos.last.url.path, endsWith('/publicaciones/1'));
+  });
+
+  testWidgets('el total y la cantidad por categoría vienen de la API', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor(extras: 20);
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel('Verduras, 22 productos'), findsOneWidget);
+    expect(find.bySemanticsLabel('Frutas, 1 producto'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('23 publicaciones'),
+      300,
+      scrollable: _principal,
+    );
+  });
+
+  testWidgets('al bajar carga la página siguiente y avisa al final', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor(extras: 20); // 23 publicaciones: 2 páginas de 12
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+    expect(
+      s.pedidos.where((p) => p.url.queryParameters['page'] == '2'),
+      isEmpty,
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Estas son todas las publicaciones.'),
+      500,
+      scrollable: _principal,
+    );
+
+    expect(
+      s.pedidos.where((p) => p.url.queryParameters['page'] == '2').length,
+      1,
+    );
+    // La última de la página 2 está, y no se pidió una página 3.
+    expect(find.text('Producto 20'), findsOneWidget);
+    expect(
+      s.pedidos.where((p) => p.url.queryParameters['page'] == '3'),
+      isEmpty,
+    );
+  });
+
+  testWidgets('busca en el servidor una sola vez, al dejar de escribir', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor();
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+    final antes = pedidosAlListado(s.pedidos);
+
+    // Escribe de a poco, sin pausas de 400 ms entre letra y letra.
+    for (final texto in ['t', 'to', 'tom', 'toma', 'tomate']) {
+      await tester.enterText(find.byType(TextField), texto);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await esperarBusqueda(tester);
+
+    expect(pedidosAlListado(s.pedidos), antes + 1);
+    expect(s.pedidos.last.url.queryParameters['q'], 'tomate');
+  });
+
+  testWidgets('si una búsqueda vieja responde tarde, no pisa a la nueva', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor(
+      demoraPorBusqueda: {'naranja': const Duration(seconds: 2)},
+    );
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+
+    // "naranja" tarda en responder; mientras tanto se busca "tomate".
+    await tester.enterText(find.byType(TextField), 'naranja');
+    await tester.pump(esperaBusqueda);
+    await tester.enterText(find.byType(TextField), 'tomate');
+    await tester.pump(esperaBusqueda);
+    await tester.pump();
+
+    // Llega tarde la respuesta de "naranja": se descarta.
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Tomate perita'),
+      300,
+      scrollable: _principal,
+    );
+    expect(find.text('Naranja de jugo'), findsNothing);
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,6 +17,10 @@ import '../../widgets/categoria_chip.dart';
 import '../../widgets/publicacion_card.dart';
 import '../auth/login_screen.dart';
 import '../publicaciones/publicacion_detail_screen.dart';
+
+/// Cuánto espera el buscador a que se deje de escribir antes de buscar (como
+/// el de la web): así no se manda un pedido por cada letra.
+const esperaBusqueda = Duration(milliseconds: 400);
 
 /// Inicio del marketplace (KAN-233), equivalente al de la web (KAN-211):
 /// saludo según el rol, buscador, categorías, lo que pide el Plan Nutrir
@@ -36,41 +42,62 @@ class _HomeScreenState extends State<HomeScreen> {
   late final PublicacionesService _servicio =
       widget.servicio ?? PublicacionesService();
   final _busqueda = TextEditingController();
+  final _scroll = ScrollController();
+
+  Timer? _espera;
+
+  /// Número del último pedido del catálogo. Si llega tarde la respuesta de
+  /// uno anterior (ej. "tom" después de "tomate"), se descarta.
+  int _pedido = 0;
 
   late Usuario? _usuario = widget.usuario;
   List<Categoria> _categorias = [];
-  List<Publicacion> _publicaciones = [];
   List<Publicacion> _sugeridas = [];
   List<DemandaPlanNutrir> _demanda = [];
   int? _categoriaId;
+  String _textoBuscado = '';
+
+  // El catálogo, de a páginas (KAN-309).
+  List<Publicacion> _publicaciones = [];
+  int _pagina = 0;
+  int _ultimaPagina = 1;
+  int _total = 0;
+
   bool _cargando = true;
   bool _cargandoCatalogo = false;
+  bool _cargandoMas = false;
   String? _error;
+  String? _errorMas;
 
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_alDesplazar);
     _cargarTodo();
   }
 
   @override
   void dispose() {
+    _espera?.cancel();
+    _scroll.dispose();
     _busqueda.dispose();
     super.dispose();
   }
 
-  /// Todo el inicio. Si falla algo secundario (sugeridos, Plan Nutrir,
-  /// categorías), esa sección no se muestra; si falla el catálogo, se avisa.
+  /// Todo el inicio (al abrir y al tirar para actualizar). Si falla algo
+  /// secundario (sugeridos, Plan Nutrir), esa sección no se muestra; si falla
+  /// el catálogo, se avisa.
   Future<void> _cargarTodo() async {
+    final pedido = ++_pedido;
     setState(() {
       _cargando = _publicaciones.isEmpty;
       _error = null;
+      _errorMas = null;
     });
     try {
       final usuario = _usuario ?? await _auth.usuarioActual();
       final resultados = await Future.wait<Object>([
-        _servicio.listar(categoriaId: _categoriaId),
-        _servicio.categorias().catchError((Object _) => <Categoria>[]),
+        _servicio.listar(categoriaId: _categoriaId, busqueda: _textoBuscado),
         _servicio.sugeridas().catchError((Object _) => <Publicacion>[]),
         if (usuario.esProductor)
           _servicio.demandaPlanNutrir().catchError(
@@ -80,39 +107,121 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       setState(() {
         _usuario = usuario;
-        _publicaciones = resultados[0] as List<Publicacion>;
-        _categorias = resultados[1] as List<Categoria>;
-        _sugeridas = resultados[2] as List<Publicacion>;
-        _demanda = resultados.length > 3
-            ? resultados[3] as List<DemandaPlanNutrir>
+        _sugeridas = resultados[1] as List<Publicacion>;
+        _demanda = resultados.length > 2
+            ? resultados[2] as List<DemandaPlanNutrir>
             : [];
+        if (pedido == _pedido) {
+          _aplicar(resultados[0] as PaginaPublicaciones, reemplazar: true);
+        }
       });
     } on SesionVencida {
       if (mounted) _irAlLogin();
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.mensaje);
+      if (mounted && pedido == _pedido) setState(() => _error = e.mensaje);
     } finally {
       if (mounted) setState(() => _cargando = false);
     }
   }
 
-  Future<void> _elegirCategoria(int? id) async {
-    if (id == _categoriaId) return;
+  /// El catálogo desde la primera página (al cambiar la categoría o buscar).
+  Future<void> _recargarCatalogo() async {
+    final pedido = ++_pedido;
     setState(() {
-      _categoriaId = id;
       _cargandoCatalogo = true;
       _error = null;
+      _errorMas = null;
     });
     try {
-      final lista = await _servicio.listar(categoriaId: id);
-      if (mounted) setState(() => _publicaciones = lista);
+      final pagina = await _servicio.listar(
+        categoriaId: _categoriaId,
+        busqueda: _textoBuscado,
+      );
+      if (mounted && pedido == _pedido) {
+        setState(() => _aplicar(pagina, reemplazar: true));
+      }
     } on SesionVencida {
       if (mounted) _irAlLogin();
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.mensaje);
+      if (mounted && pedido == _pedido) setState(() => _error = e.mensaje);
     } finally {
-      if (mounted) setState(() => _cargandoCatalogo = false);
+      if (mounted && pedido == _pedido) {
+        setState(() => _cargandoCatalogo = false);
+      }
     }
+  }
+
+  /// La página siguiente, sumada abajo ("scroll infinito").
+  Future<void> _cargarMas() async {
+    if (_cargando ||
+        _cargandoCatalogo ||
+        _cargandoMas ||
+        _errorMas != null ||
+        _pagina >= _ultimaPagina) {
+      return;
+    }
+    final pedido = _pedido;
+    setState(() => _cargandoMas = true);
+    try {
+      final pagina = await _servicio.listar(
+        pagina: _pagina + 1,
+        categoriaId: _categoriaId,
+        busqueda: _textoBuscado,
+      );
+      if (mounted && pedido == _pedido) {
+        setState(() => _aplicar(pagina, reemplazar: false));
+      }
+    } on SesionVencida {
+      if (mounted) _irAlLogin();
+    } on ApiException catch (e) {
+      if (mounted && pedido == _pedido) setState(() => _errorMas = e.mensaje);
+    } finally {
+      if (mounted) setState(() => _cargandoMas = false);
+    }
+  }
+
+  void _aplicar(PaginaPublicaciones pagina, {required bool reemplazar}) {
+    if (reemplazar) {
+      _publicaciones = pagina.publicaciones;
+    } else {
+      // Si entró una publicación nueva mientras tanto, la página siguiente
+      // puede repetir alguna: se evitan duplicados.
+      final ya = {for (final p in _publicaciones) p.id};
+      _publicaciones = [
+        ..._publicaciones,
+        ...pagina.publicaciones.where((p) => !ya.contains(p.id)),
+      ];
+    }
+    _pagina = pagina.pagina;
+    _ultimaPagina = pagina.ultimaPagina;
+    _total = pagina.total;
+    if (pagina.categorias.isNotEmpty) _categorias = pagina.categorias;
+    // Si lo cargado no llega a llenar la pantalla, no hay "scroll" que pida
+    // la siguiente: se pide sola.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _alDesplazar());
+  }
+
+  /// Cerca del final del catálogo, pide la página siguiente.
+  void _alDesplazar() {
+    if (!mounted || !_scroll.hasClients) return;
+    if (_scroll.position.extentAfter < 400) _cargarMas();
+  }
+
+  void _alEscribir() {
+    setState(() {}); // la X para borrar aparece o se va
+    _espera?.cancel();
+    _espera = Timer(esperaBusqueda, () {
+      final texto = _busqueda.text.trim();
+      if (texto == _textoBuscado) return;
+      _textoBuscado = texto;
+      _recargarCatalogo();
+    });
+  }
+
+  void _elegirCategoria(int? id) {
+    if (id == _categoriaId) return;
+    _categoriaId = id;
+    _recargarCatalogo();
   }
 
   void _abrir(Publicacion publicacion) {
@@ -142,8 +251,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final usuario = _usuario;
-    final buscando = _busqueda.text.trim().isNotEmpty;
-    final catalogo = filtrar(_publicaciones, _busqueda.text);
+    final buscando = _textoBuscado.isNotEmpty;
     final categoria = _categorias
         .where((c) => c.id == _categoriaId)
         .firstOrNull;
@@ -155,6 +263,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onRefresh: _cargarTodo,
           color: AppColors.azulProfundo,
           child: CustomScrollView(
+            controller: _scroll,
             // Siempre se puede tirar para actualizar, aunque haya poco.
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
@@ -167,10 +276,7 @@ class _HomeScreenState extends State<HomeScreen> {
               if (usuario != null)
                 SliverToBoxAdapter(child: _BannerBienvenida(usuario: usuario)),
               SliverToBoxAdapter(
-                child: _Buscador(
-                  controller: _busqueda,
-                  alCambiar: () => setState(() {}),
-                ),
+                child: _Buscador(controller: _busqueda, alCambiar: _alEscribir),
               ),
               if (_categorias.isNotEmpty)
                 SliverToBoxAdapter(
@@ -189,12 +295,12 @@ class _HomeScreenState extends State<HomeScreen> {
               SliverToBoxAdapter(
                 child: _TituloCatalogo(
                   titulo: categoria?.nombre ?? 'Todas las publicaciones',
-                  cantidad: _cargando || _error != null
+                  cantidad: _cargando || _cargandoCatalogo || _error != null
                       ? null
-                      : catalogo.length,
+                      : _total,
                 ),
               ),
-              ..._catalogo(catalogo, buscando),
+              ..._catalogo(buscando),
               SliverToBoxAdapter(
                 child: SizedBox(
                   height: 24 + MediaQuery.paddingOf(context).bottom,
@@ -207,7 +313,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  List<Widget> _catalogo(List<Publicacion> catalogo, bool buscando) {
+  List<Widget> _catalogo(bool buscando) {
+    final catalogo = _publicaciones;
     if (_cargando || _cargandoCatalogo) {
       return const [
         SliverToBoxAdapter(
@@ -242,7 +349,7 @@ class _HomeScreenState extends State<HomeScreen> {
         SliverToBoxAdapter(
           child: _SinResultados(
             texto: buscando
-                ? 'No encontramos publicaciones con “${_busqueda.text.trim()}”.'
+                ? 'No encontramos publicaciones con “$_textoBuscado”.'
                 : 'Todavía no hay publicaciones acá.',
           ),
         ),
@@ -271,7 +378,47 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         ),
       ),
+      SliverToBoxAdapter(child: _pieCatalogo()),
     ];
+  }
+
+  /// Debajo del catálogo: cargando la página siguiente, el error de esa
+  /// página con "Reintentar", o el aviso de que no hay más.
+  Widget _pieCatalogo() {
+    if (_cargandoMas) {
+      return const Padding(
+        padding: EdgeInsets.all(20),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_errorMas != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: Column(
+          children: [
+            AvisoError(_errorMas!),
+            TextButton(
+              onPressed: () {
+                setState(() => _errorMas = null);
+                _cargarMas();
+              },
+              child: const Text('Reintentar'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (_pagina > 1 && _pagina >= _ultimaPagina) {
+      return const Padding(
+        padding: EdgeInsets.all(20),
+        child: Text(
+          'Estas son todas las publicaciones.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.texto2),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
   }
 }
 
@@ -468,7 +615,7 @@ class _Categorias extends StatelessWidget {
       children: [
         const _TituloSeccion('Categorías'),
         SizedBox(
-          height: 104,
+          height: CategoriaChip.alto(context),
           child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -482,6 +629,7 @@ class _Categorias extends StatelessWidget {
               for (final c in categorias)
                 CategoriaChip(
                   nombre: c.nombre,
+                  cantidad: c.cantidad,
                   elegida: elegida == c.id,
                   alTocar: () => alElegir(c.id),
                 ),

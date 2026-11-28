@@ -5,7 +5,8 @@ import '../theme/app_theme.dart';
 import '../utils/categorias.dart';
 
 /// Círculo de una categoría (como CategoriasDestacadas de la web): ícono con
-/// el fondo de su categoría y el nombre abajo. La elegida lleva un anillo.
+/// el fondo de su categoría, el nombre y la cantidad de publicaciones abajo.
+/// La elegida lleva un anillo.
 class CategoriaChip extends StatelessWidget {
   const CategoriaChip({
     super.key,
@@ -13,7 +14,13 @@ class CategoriaChip extends StatelessWidget {
     required this.elegida,
     required this.alTocar,
     this.todas = false,
+    this.cantidad,
   });
+
+  /// Alto de la fila de círculos: el círculo más el nombre (hasta 2 líneas) y
+  /// la cantidad, que crecen si la persona agrandó la letra del celular.
+  static double alto(BuildContext context) =>
+      70 + MediaQuery.textScalerOf(context).scale(54);
 
   final String nombre;
   final bool elegida;
@@ -21,6 +28,15 @@ class CategoriaChip extends StatelessWidget {
 
   /// El círculo "Todas" (sin filtro), en los azules de la marca.
   final bool todas;
+
+  /// Publicaciones activas de la categoría (si la API las contó).
+  final int? cantidad;
+
+  String? get _textoCantidad => switch (cantidad) {
+    null => null,
+    1 => '1 producto',
+    final n => '$n productos',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +49,10 @@ class CategoriaChip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: elegida,
-      label: todas ? 'Todas las categorías' : nombre,
+      label: [
+        todas ? 'Todas las categorías' : nombre,
+        ?_textoCantidad,
+      ].join(', '),
       excludeSemantics: true,
       child: InkWell(
         onTap: alTocar,
@@ -83,6 +102,15 @@ class CategoriaChip extends StatelessWidget {
                     color: elegida ? AppColors.azulProfundo : AppColors.tinta,
                   ),
                 ),
+                if (_textoCantidad != null)
+                  Text(
+                    _textoCantidad!,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.texto2,
+                    ),
+                  ),
               ],
             ),
           ),
