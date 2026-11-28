@@ -340,6 +340,58 @@ Relacionada: KAN-231 (botones visibles como "próximamente").
 
 </details>
 
+<details>
+<summary>**KAN-353** [backend] — Backend: endpoint de la API para ingresar con Google o Facebook desde la app</summary>
+
+Archivos a crear/modificar:
+
+* `app/Http/Controllers/Api/SocialController.php` (nuevo) — o un método nuevo en el `SocialController` de la web, reusando la misma lógica.
+* `routes/api.php` — `POST /api/auth/{proveedor}` (proveedor: `google` o `facebook`) y `POST /api/auth/rol` (elegir el rol en el primer ingreso), con throttle.
+* `tests/Feature/Api/SocialApiTest.php` (nuevo).
+
+Guía:
+
+1. En la app el ingreso es nativo: el celular muestra la ventana de cuentas de Google (o el login de Facebook) y la app recibe un token del proveedor (`id_token` de Google, `access_token` de Facebook). La app lo manda en `POST /api/auth/{proveedor}` con `{ "token": "..." }`.
+2. Verificar ese token con Socialite (`Socialite::driver($proveedor)->stateless()->userFromToken($token)`) o, para Google, validando el `id_token` contra el Client ID de Android/iOS. Si no es válido: 401 con `{ "message": "...", "code": "token_social_invalido" }`.
+3. Misma lógica que la web (KAN-239): si ya existe un usuario con ese correo, vincular la red social a esa cuenta; si no, crearla con el correo verificado. Los inhabilitados no ingresan (403, `code: cuenta_inhabilitada`).
+4. Devolver lo mismo que `POST /api/login`: `{ token, user }`, más `necesita_rol: true` si la cuenta es nueva y todavía no eligió productor o comprador.
+5. `POST /api/auth/rol` (con `auth:sanctum`): recibe `rol` (`productor` o `comprador`), solo si la cuenta todavía no tiene uno.
+6. Config: Client ID de Google para Android (requiere la huella SHA-1 de la firma de la app) y de la app de Facebook, en `config/services.php` y `.env.example`.
+7. Tests: token válido crea la cuenta, vincula una existente, token inválido, cuenta inhabilitada y elegir el rol (mockeando Socialite).
+
+Apple queda afuera hasta que el equipo decida si paga la cuenta de Apple Developer (USD 99 por año).
+
+Relacionada: KAN-239 (ingreso con redes en la web, misma lógica). La usa KAN-354 (botones en la app).
+
+</details>
+
+<details>
+<summary>**KAN-354** [frontend] — Frontend Flutter: ingresar con Google o Facebook en el login y el registro de la app</summary>
+
+Archivos a crear/modificar:
+
+* `mobile/pubspec.yaml` — paquetes de ingreso nativo de Google y de Facebook (consultar antes de agregarlos).
+* `mobile/lib/services/auth_service.dart` — `ingresarCon(proveedor)`: obtiene el token del proveedor y lo manda a `POST /api/auth/{proveedor}`; `elegirRol(rol)` para `POST /api/auth/rol`.
+* `mobile/lib/widgets/auth/botones_redes.dart` (nuevo) — botones "Continuar con Google" y "Continuar con Facebook" con los colores y logos oficiales de cada marca.
+* `mobile/lib/screens/auth/login_screen.dart` y `register_screen.dart` — sumar los botones con un separador "o".
+* `mobile/lib/screens/auth/elegir_rol_screen.dart` (nuevo) — en el primer ingreso con una red social, elegir productor o comprador (reusar `SelectorRol` de KAN-85).
+* `mobile/android/` — configuración de Google (Client ID de Android, ligado a la huella SHA-1 de la firma) y de Facebook (App ID y Client Token).
+
+Guía:
+
+1. Depende de KAN-353 (endpoint de la API).
+2. Al tocar un botón se abre el ingreso nativo del sistema. Si la persona lo cancela, no mostrar error: queda en la pantalla.
+3. Con la respuesta de la API: guardar el token como en el login común. Si viene `necesita_rol: true`, ir a "elegí tu rol" antes de entrar a la app.
+4. Errores: token inválido o cuenta inhabilitada, con el mismo aviso general del login (`AvisoError`).
+5. Usar los lineamientos de marca de Google y Facebook para los botones (logo y textos oficiales).
+6. Apple queda afuera hasta que el equipo decida si paga la cuenta de Apple Developer (USD 99 por año).
+7. Credenciales: proyecto de Google Cloud y app de Facebook Developers a cargo de quien maneja el deploy. Para usarlo con cualquier cuenta de Facebook hay que pasar la revisión de Meta (pide URL de política de privacidad).
+8. Tests con un servicio falso: ingreso con cuenta existente, cuenta nueva que pide rol, cancelado y error.
+
+Relacionada: KAN-232 (login y registro de la app), KAN-85 (selector de rol) y KAN-240 (lo mismo en la web).
+
+</details>
+
 ### KAN-242 — Leer los términos y condiciones y la política de privacidad
 
 > Como usuario, quiero poder leer los términos y condiciones y cómo se usan mis datos, para saber a qué me comprometo al registrarme (Ley 25.326 de Protección de Datos Personales).
