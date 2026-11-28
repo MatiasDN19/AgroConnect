@@ -1,0 +1,122 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../config/env.dart';
+import 'api_exception.dart';
+import 'token_storage.dart';
+
+/// Cliente base para hablar con la API de Laravel (`routes/api.php`).
+///
+/// Todos los servicios de la app (publicaciones, alertas, perfil...) lo usan
+/// en lugar de llamar a `http` directo. Así, en un solo lugar:
+/// - se arma la URL completa a partir de [Env.apiUrl];
+/// - se mandan `Accept: application/json` (para que Laravel conteste JSON y
+///   no redirecciones) y el token de Sanctum si hay sesión;
+/// - los errores se convierten en [ApiException] con un mensaje claro.
+class ApiClient {
+  ApiClient({http.Client? cliente, TokenStorage? tokens, String? baseUrl})
+    : _http = cliente ?? http.Client(),
+      _tokens = tokens ?? TokenStorage(),
+      _baseUrl = baseUrl ?? Env.apiUrl;
+
+  static const _espera = Duration(seconds: 15);
+
+  final http.Client _http;
+  final TokenStorage _tokens;
+  final String _baseUrl;
+
+  TokenStorage get tokens => _tokens;
+
+  Future<dynamic> get(String ruta, {Map<String, String>? query}) =>
+      _enviar('GET', ruta, query: query);
+
+  Future<dynamic> post(String ruta, {Object? datos}) =>
+      _enviar('POST', ruta, datos: datos);
+
+  Future<dynamic> put(String ruta, {Object? datos}) =>
+      _enviar('PUT', ruta, datos: datos);
+
+  Future<dynamic> patch(String ruta, {Object? datos}) =>
+      _enviar('PATCH', ruta, datos: datos);
+
+  Future<dynamic> delete(String ruta) => _enviar('DELETE', ruta);
+
+  Future<dynamic> _enviar(
+    String metodo,
+    String ruta, {
+    Map<String, String>? query,
+    Object? datos,
+  }) async {
+    var uri = Uri.parse('$_baseUrl$ruta');
+    if (query != null) uri = uri.replace(queryParameters: query);
+
+    final token = await _tokens.leer();
+    final pedido = http.Request(metodo, uri)
+      ..headers.addAll({
+        'Accept': 'application/json',
+        if (datos != null) 'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      });
+    if (datos != null) pedido.body = jsonEncode(datos);
+
+    final http.Response respuesta;
+    try {
+      final enviado = await _http.send(pedido).timeout(_espera);
+      respuesta = await http.Response.fromStream(enviado).timeout(_espera);
+    } on TimeoutException {
+      throw const SinConexion();
+    } on http.ClientException {
+      // Sin internet, servidor apagado, dirección equivocada...
+      throw const SinConexion();
+    }
+
+    final cuerpo = _decodificar(respuesta.body);
+    if (respuesta.statusCode >= 200 && respuesta.statusCode < 300) {
+      return cuerpo;
+    }
+    throw await _error(respuesta.statusCode, cuerpo);
+  }
+
+  dynamic _decodificar(String texto) {
+    if (texto.isEmpty) return null;
+    try {
+      return jsonDecode(texto);
+    } on FormatException {
+      return null; // Ej. una página HTML de error del servidor.
+    }
+  }
+
+  Future<ApiException> _error(int estado, dynamic cuerpo) async {
+    final datos = cuerpo is Map<String, dynamic> ? cuerpo : const {};
+    final mensaje = datos['message'] is String
+        ? datos['message'] as String
+        : null;
+
+    switch (estado) {
+      case 401:
+        // El token ya no sirve: se borra para no seguir mandándolo.
+        await _tokens.borrar();
+        return const SesionVencida();
+      case 403 when datos['code'] == 'cuenta_inhabilitada':
+        return CuentaInhabilitada(mensaje ?? 'Tu cuenta fue inhabilitada.');
+      case 403:
+        return SinPermiso(mensaje ?? 'No tenés permiso para hacer esto.');
+      case 404:
+        return NoEncontrado(mensaje ?? 'No encontramos lo que buscabas.');
+      case 422:
+        final errores = <String, List<String>>{};
+        if (datos['errors'] case final Map<String, dynamic> porCampo) {
+          porCampo.forEach((campo, lista) {
+            if (lista is List) errores[campo] = lista.cast<String>();
+          });
+        }
+        return ErrorValidacion(mensaje ?? 'Revisá los datos.', errores);
+      case 429:
+        return const DemasiadosIntentos();
+      default:
+        return ErrorServidor(estado);
+    }
+  }
+}
