@@ -5,10 +5,14 @@ namespace App\Services;
 use App\Models\Categoria;
 use App\Models\Publicacion;
 use App\Models\PublicacionFoto;
+use App\Models\ReferenciaMensual;
+use App\Models\Resena;
+use App\Models\SolicitudCompra;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
 
 class PublicacionService
@@ -136,5 +140,191 @@ class PublicacionService
             $ordenInicial = $ultimoOrden !== null ? ((int) $ultimoOrden + 1) : 0;
             $this->guardarFotos($publicacion, $fotosNuevas, $ordenInicial);
         }
+    }
+
+    /**
+     * Listado de publicaciones del productor autenticado (todos los estados) + resumen.
+     *
+     * @return array<string, mixed>
+     */
+    public function misPublicaciones(User $user, ?string $estado = null): array
+    {
+        $estadosValidos = [
+            Publicacion::ESTADO_ACTIVA,
+            Publicacion::ESTADO_PAUSADA,
+            Publicacion::ESTADO_VENDIDA,
+            Publicacion::ESTADO_BLOQUEADA,
+        ];
+
+        $filtroEstado = in_array($estado, $estadosValidos, true) ? $estado : null;
+
+        $publicaciones = Publicacion::query()
+            ->where('usuario_id', $user->id)
+            ->when($filtroEstado, fn ($q) => $q->where('estado', $filtroEstado))
+            ->with([
+                'categoria:id,nombre',
+                'fotos' => fn ($q) => $q->orderBy('orden')->limit(1),
+            ])
+            ->withAvg('resenas as puntuacion_promedio', 'puntuacion')
+            ->latest()
+            ->paginate(12)
+            ->withQueryString();
+
+        return [
+            'publicaciones' => $publicaciones,
+            'resumen' => [
+                'activas' => Publicacion::where('usuario_id', $user->id)->where('estado', Publicacion::ESTADO_ACTIVA)->count(),
+                'pausadas' => Publicacion::where('usuario_id', $user->id)->where('estado', Publicacion::ESTADO_PAUSADA)->count(),
+                'vendidas' => Publicacion::where('usuario_id', $user->id)->where('estado', Publicacion::ESTADO_VENDIDA)->count(),
+                'bloqueadas' => Publicacion::where('usuario_id', $user->id)->where('estado', Publicacion::ESTADO_BLOQUEADA)->count(),
+                'solicitudes_pendientes' => SolicitudCompra::whereHas('publicacion', fn ($q) => $q->where('usuario_id', $user->id))
+                    ->where('estado', SolicitudCompra::ESTADO_PENDIENTE)
+                    ->count(),
+            ],
+            'filtros' => [
+                'estado' => $filtroEstado,
+            ],
+        ];
+    }
+
+    /**
+     * Calcula el precio sugerido del marketplace y las referencias oficiales vigentes del Consorcio.
+     *
+     * @return array<string, mixed>
+     */
+    public function precioSugerido(Categoria $categoria, ?string $unidad = null, ?string $titulo = null): array
+    {
+        $estadisticas = Publicacion::estadisticasPrecio($categoria->id, $unidad);
+
+        $referenciasQuery = ReferenciaMensual::query()
+            ->vigentes()
+            ->where('categoria_id', $categoria->id)
+            ->whereNotNull('precio_referencia');
+
+        if ($unidad) {
+            $referenciasQuery->whereRaw('LOWER(TRIM(unidad)) = ?', [mb_strtolower(trim($unidad))]);
+        }
+
+        $referencias = $referenciasQuery->get()->map(function (ReferenciaMensual $ref) use ($titulo) {
+            $coincide = false;
+            if ($titulo) {
+                $normalizar = function (string $str) {
+                    $str = mb_strtolower(trim($str), 'UTF-8');
+                    $reemplazos = [
+                        'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u',
+                        'ä' => 'a', 'ë' => 'e', 'ï' => 'i', 'ö' => 'o', 'ü' => 'u',
+                        'ñ' => 'n',
+                    ];
+
+                    return strtr($str, $reemplazos);
+                };
+
+                $tituloNorm = $normalizar($titulo);
+                $prodNorm = $normalizar($ref->producto);
+
+                if (str_contains($tituloNorm, $prodNorm)) {
+                    $coincide = true;
+                } else {
+                    $palabras = array_filter(explode(' ', $prodNorm), fn ($p) => mb_strlen($p) > 3);
+                    foreach ($palabras as $palabra) {
+                        $raiz = rtrim($palabra, 's');
+                        if (str_contains($tituloNorm, $raiz)) {
+                            $coincide = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            return [
+                'id' => $ref->id,
+                'producto' => $ref->producto,
+                'unidad' => $ref->unidad,
+                'precio' => (float) $ref->precio_referencia,
+                'coincide' => $coincide,
+            ];
+        });
+
+        return [
+            'precio_promedio' => $estadisticas['promedio'] ?? null,
+            'precio_mediana' => $estadisticas['mediana'] ?? null,
+            'precio_minimo' => $estadisticas['minimo'] ?? null,
+            'precio_maximo' => $estadisticas['maximo'] ?? null,
+            'cantidad' => $estadisticas['cantidad'] ?? 0,
+            'referencias' => $referencias,
+        ];
+    }
+
+    /**
+     * Publicaciones activas georreferenciadas para el mapa.
+     *
+     * @return SupportCollection<int, array<string, mixed>>
+     */
+    public function publicacionesMapa(): SupportCollection
+    {
+        return Publicacion::query()
+            ->where('estado', Publicacion::ESTADO_ACTIVA)
+            ->whereHas('usuario', function ($query) {
+                $query->whereNotNull('lat')->whereNotNull('lng');
+            })
+            ->with('usuario:id,lat,lng')
+            ->get(['id', 'usuario_id', 'titulo', 'precio', 'unidad'])
+            ->map(function (Publicacion $publicacion) {
+                return [
+                    'id' => $publicacion->id,
+                    'titulo' => $publicacion->titulo,
+                    'precio' => $publicacion->precio,
+                    'unidad' => $publicacion->unidad,
+                    'lat' => (float) $publicacion->usuario->lat,
+                    'lng' => (float) $publicacion->usuario->lng,
+                ];
+            });
+    }
+
+    /**
+     * Datos públicos del perfil de un productor (aborta con 404 si no es productor o está inhabilitado).
+     *
+     * @return array<string, mixed>
+     */
+    public function perfilPublicoProductor(User $usuario): array
+    {
+        if (! $usuario->esProductor() || $usuario->estaInhabilitado()) {
+            abort(404);
+        }
+
+        $publicaciones = $usuario->publicaciones()
+            ->where('estado', Publicacion::ESTADO_ACTIVA)
+            ->with([
+                'categoria:id,nombre',
+                'usuario:id,name,socio_validado',
+                'fotos' => fn ($q) => $q->orderBy('orden')->limit(1),
+            ])
+            ->withAvg('resenas as puntuacion_promedio', 'puntuacion')
+            ->latest('created_at')
+            ->latest('id')
+            ->paginate(12)
+            ->withQueryString();
+
+        $resenasStats = Resena::query()
+            ->whereHas('publicacion', fn ($q) => $q->where('usuario_id', $usuario->id))
+            ->selectRaw('COUNT(*) as total, AVG(puntuacion) as promedio')
+            ->first();
+
+        $cantidadResenas = (int) ($resenasStats?->total ?? 0);
+        $promedioResenas = $cantidadResenas > 0 ? round((float) $resenasStats->promedio, 2) : null;
+
+        return [
+            'productor' => [
+                'id' => $usuario->id,
+                'name' => $usuario->name,
+                'socio_validado' => (bool) $usuario->socio_validado,
+                'localidad' => $usuario->localidad,
+                'created_at' => $usuario->created_at,
+            ],
+            'publicaciones' => $publicaciones,
+            'puntuacion_promedio' => $promedioResenas,
+            'promedio_resenas' => $promedioResenas,
+            'cantidad_resenas' => $cantidadResenas,
+        ];
     }
 }

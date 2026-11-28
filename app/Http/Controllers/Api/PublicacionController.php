@@ -8,6 +8,7 @@ use App\Http\Requests\StorePublicacionRequest;
 use App\Http\Requests\UpdatePublicacionRequest;
 use App\Http\Resources\CategoriaResource;
 use App\Http\Resources\PublicacionResource;
+use App\Models\Categoria;
 use App\Models\Publicacion;
 use App\Services\PublicacionService;
 use Illuminate\Http\JsonResponse;
@@ -149,5 +150,40 @@ class PublicacionController extends Controller
         $publicacion->update($request->validated());
 
         return new PublicacionResource($publicacion);
+    }
+
+    /**
+     * Precio sugerido del marketplace y referencias oficiales del Consorcio para una categoría.
+     */
+    public function precioSugerido(Request $request, Categoria $categoria): JsonResponse
+    {
+        $unidad = $request->filled('unidad') ? (string) $request->query('unidad') : null;
+        $titulo = $request->filled('titulo') ? (string) $request->query('titulo') : null;
+
+        return response()->json($this->publicacionService->precioSugerido($categoria, $unidad, $titulo));
+    }
+
+    /**
+     * Publicaciones activas georreferenciadas para el mapa.
+     */
+    public function mapa(): JsonResponse
+    {
+        return response()->json($this->publicacionService->publicacionesMapa());
+    }
+
+    /**
+     * Listado de publicaciones del productor autenticado con resumen por estado.
+     */
+    public function misPublicaciones(Request $request): AnonymousResourceCollection
+    {
+        $datos = $this->publicacionService->misPublicaciones(
+            $request->user(),
+            $request->filled('estado') ? (string) $request->query('estado') : null
+        );
+
+        return PublicacionResource::collection($datos['publicaciones'])->additional([
+            'resumen' => $datos['resumen'],
+            'filtros' => $datos['filtros'],
+        ]);
     }
 }

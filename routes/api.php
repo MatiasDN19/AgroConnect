@@ -6,11 +6,13 @@ use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\DenunciaController;
 use App\Http\Controllers\Api\FavoritoController;
 use App\Http\Controllers\Api\PlanNutrirController;
+use App\Http\Controllers\Api\ProductorController;
 use App\Http\Controllers\Api\PublicacionController;
 use App\Http\Controllers\Api\PushTokenController;
 use App\Http\Controllers\Api\ResenaController;
 use App\Http\Controllers\Api\SolicitudCompraController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
+use App\Models\Publicacion;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -29,7 +31,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/publicaciones', [PublicacionController::class, 'index']);
     Route::get('/publicaciones/sugeridas', [PublicacionController::class, 'sugeridas']);
+    Route::get('/publicaciones/mapa', [PublicacionController::class, 'mapa']);
     Route::get('/publicaciones/{publicacion}', [PublicacionController::class, 'show']);
+
+    Route::get('/mis-publicaciones', [PublicacionController::class, 'misPublicaciones'])
+        ->can('create', Publicacion::class);
+    Route::get('/categorias/{categoria}/precio-sugerido', [PublicacionController::class, 'precioSugerido']);
+    Route::get('/productores/{usuario}', [ProductorController::class, 'show']);
 
     Route::get('/favoritos', [FavoritoController::class, 'index']);
     Route::post('/publicaciones/{publicacion}/favorito', [FavoritoController::class, 'store']);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Publicacion;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -24,6 +25,10 @@ class PublicacionResource extends JsonResource
             'unidad' => $this->unidad,
             'stock' => $this->stock,
             'estado' => $this->estado,
+            'motivo_bloqueo' => $this->when(
+                $this->estado === Publicacion::ESTADO_BLOQUEADA && $request->user()?->id === $this->usuario_id,
+                $this->motivo_bloqueo
+            ),
             'distancia' => $this->whenNotNull($this->distancia),
             'distancia_km' => $this->whenNotNull($this->distancia_km),
             'es_favorito' => $this->when(isset($this->es_favorito), (bool) $this->es_favorito),

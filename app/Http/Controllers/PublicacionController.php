@@ -85,55 +85,12 @@ class PublicacionController extends Controller
      */
     public function misPublicaciones(Request $request): InertiaResponse
     {
-        $user = $request->user();
+        $datos = $this->publicacionService->misPublicaciones(
+            $request->user(),
+            $request->filled('estado') ? (string) $request->input('estado') : null
+        );
 
-        $estado = $request->input('estado');
-        $estadosValidos = [
-            Publicacion::ESTADO_ACTIVA,
-            Publicacion::ESTADO_PAUSADA,
-            Publicacion::ESTADO_VENDIDA,
-            Publicacion::ESTADO_BLOQUEADA,
-        ];
-
-        $filtroEstado = in_array($estado, $estadosValidos, true) ? $estado : null;
-
-        $publicaciones = Publicacion::query()
-            ->where('usuario_id', $user->id)
-            ->when($filtroEstado, fn ($q) => $q->where('estado', $filtroEstado))
-            ->with([
-                'categoria:id,nombre',
-                'fotos' => fn ($q) => $q->orderBy('orden')->limit(1),
-            ])
-            ->withAvg('resenas as puntuacion_promedio', 'puntuacion')
-            ->latest()
-            ->paginate(12)
-            ->withQueryString();
-
-        return Inertia::render('Publicaciones/Mias', [
-            'publicaciones' => $publicaciones,
-            'resumen' => $this->calcularResumenProductor($user->id),
-            'filtros' => [
-                'estado' => $filtroEstado,
-            ],
-        ]);
-    }
-
-    /**
-     * Calculate publications summary for a producer.
-     *
-     * @return array{activas: int, pausadas: int, vendidas: int, bloqueadas: int, solicitudes_pendientes: int}
-     */
-    private function calcularResumenProductor(int $usuarioId): array
-    {
-        return [
-            'activas' => Publicacion::where('usuario_id', $usuarioId)->where('estado', Publicacion::ESTADO_ACTIVA)->count(),
-            'pausadas' => Publicacion::where('usuario_id', $usuarioId)->where('estado', Publicacion::ESTADO_PAUSADA)->count(),
-            'vendidas' => Publicacion::where('usuario_id', $usuarioId)->where('estado', Publicacion::ESTADO_VENDIDA)->count(),
-            'bloqueadas' => Publicacion::where('usuario_id', $usuarioId)->where('estado', Publicacion::ESTADO_BLOQUEADA)->count(),
-            'solicitudes_pendientes' => SolicitudCompra::whereHas('publicacion', fn ($q) => $q->where('usuario_id', $usuarioId))
-                ->where('estado', SolicitudCompra::ESTADO_PENDIENTE)
-                ->count(),
-        ];
+        return Inertia::render('Publicaciones/Mias', $datos);
     }
 
     /**
@@ -305,74 +262,10 @@ class PublicacionController extends Controller
      */
     public function precioSugerido(Request $request, Categoria $categoria): JsonResponse
     {
-        // ?unidad=kg compara solo publicaciones con la misma unidad (KAN-132).
-        // Sin unidad se comporta como antes: toda la categoría.
         $unidad = $request->filled('unidad') ? (string) $request->query('unidad') : null;
         $titulo = $request->filled('titulo') ? (string) $request->query('titulo') : null;
 
-        $estadisticas = Publicacion::estadisticasPrecio($categoria->id, $unidad);
-
-        // Referencias del mes actual para esta categoría con precio de referencia
-        $referenciasQuery = ReferenciaMensual::query()
-            ->vigentes()
-            ->where('categoria_id', $categoria->id)
-            ->whereNotNull('precio_referencia');
-
-        if ($unidad) {
-            $referenciasQuery->whereRaw('LOWER(TRIM(unidad)) = ?', [mb_strtolower(trim($unidad))]);
-        }
-
-        $referencias = $referenciasQuery->get()->map(function (ReferenciaMensual $ref) use ($titulo) {
-            $coincide = false;
-            if ($titulo) {
-                // Comparar sin distinguir mayúsculas ni acentos
-                $normalizar = function (string $str) {
-                    $str = mb_strtolower(trim($str), 'UTF-8');
-                    $reemplazos = [
-                        'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u',
-                        'ä' => 'a', 'ë' => 'e', 'ï' => 'i', 'ö' => 'o', 'ü' => 'u',
-                        'ñ' => 'n',
-                    ];
-
-                    return strtr($str, $reemplazos);
-                };
-
-                $tituloNorm = $normalizar($titulo);
-                $prodNorm = $normalizar($ref->producto);
-
-                // Coincide si el título contiene el producto completo o alguna de sus palabras clave significativas (>3 letras)
-                if (str_contains($tituloNorm, $prodNorm)) {
-                    $coincide = true;
-                } else {
-                    $palabras = array_filter(explode(' ', $prodNorm), fn ($p) => mb_strlen($p) > 3);
-                    foreach ($palabras as $palabra) {
-                        // Buscar coincidencia de raíz de palabra (ej: "perita" con "peritas" o "tomate" con "tomates")
-                        $raiz = rtrim($palabra, 's');
-                        if (str_contains($tituloNorm, $raiz)) {
-                            $coincide = true;
-                            break;
-                        }
-                    }
-                }
-            }
-
-            return [
-                'id' => $ref->id,
-                'producto' => $ref->producto,
-                'unidad' => $ref->unidad,
-                'precio' => (float) $ref->precio_referencia,
-                'coincide' => $coincide,
-            ];
-        });
-
-        return response()->json([
-            'precio_promedio' => $estadisticas['promedio'] ?? null,
-            'precio_mediana' => $estadisticas['mediana'] ?? null,
-            'precio_minimo' => $estadisticas['minimo'] ?? null,
-            'precio_maximo' => $estadisticas['maximo'] ?? null,
-            'cantidad' => $estadisticas['cantidad'] ?? 0,
-            'referencias' => $referencias,
-        ]);
+        return response()->json($this->publicacionService->precioSugerido($categoria, $unidad, $titulo));
     }
 
     /**
@@ -380,25 +273,7 @@ class PublicacionController extends Controller
      */
     public function mapa(): JsonResponse
     {
-        $publicaciones = Publicacion::query()
-            ->where('estado', Publicacion::ESTADO_ACTIVA)
-            ->whereHas('usuario', function ($query) {
-                $query->whereNotNull('lat')->whereNotNull('lng');
-            })
-            ->with('usuario:id,lat,lng')
-            ->get(['id', 'usuario_id', 'titulo', 'precio', 'unidad'])
-            ->map(function (Publicacion $publicacion) {
-                return [
-                    'id' => $publicacion->id,
-                    'titulo' => $publicacion->titulo,
-                    'precio' => $publicacion->precio,
-                    'unidad' => $publicacion->unidad,
-                    'lat' => (float) $publicacion->usuario->lat,
-                    'lng' => (float) $publicacion->usuario->lng,
-                ];
-            });
-
-        return response()->json($publicaciones);
+        return response()->json($this->publicacionService->publicacionesMapa());
     }
 
     /**
