@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
+use App\Http\Controllers\Auth\DosPasosController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
 use App\Http\Controllers\Auth\NewPasswordController;
@@ -67,6 +68,16 @@ Route::middleware('auth')->group(function () {
 
     Route::post('elegir-rol', [SocialController::class, 'guardarRol'])
         ->name('rol.guardar');
+
+    Route::get('dos-pasos', [DosPasosController::class, 'create'])
+        ->name('dos-pasos.index');
+
+    Route::post('dos-pasos', [DosPasosController::class, 'store'])
+        ->name('dos-pasos.store');
+
+    Route::post('dos-pasos/reenviar', [DosPasosController::class, 'reenviar'])
+        ->middleware('throttle:1,1')
+        ->name('dos-pasos.reenviar');
 
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');

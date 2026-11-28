@@ -3,6 +3,7 @@
 use App\Models\Categoria;
 use App\Models\Favorito;
 use App\Models\Publicacion;
+use App\Models\Resena;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -167,5 +168,71 @@ test('el detalle de publicacion indica es_favorito true cuando el usuario la tie
     $resSinFav->assertInertia(fn (Assert $page) => $page
         ->component('Publicaciones/Show')
         ->where('es_favorito', false)
+    );
+});
+
+test('el listado de favoritos incluye solo la foto de portada, socio_validado, puntuacion_promedio y estados no activos', function () {
+    $usuario = User::factory()->create();
+    $comprador1 = User::factory()->create();
+    $comprador2 = User::factory()->create();
+
+    $productorSocio = User::factory()->create([
+        'rol' => User::ROL_PRODUCTOR,
+        'socio_validado' => true,
+        'email' => 'privado@productor.test',
+    ]);
+    $productorNoSocio = User::factory()->create([
+        'rol' => User::ROL_PRODUCTOR,
+        'socio_validado' => false,
+    ]);
+
+    $pubConFotosYResenas = Publicacion::factory()->create([
+        'usuario_id' => $productorSocio->id,
+        'titulo' => 'Zapallos orgánicos',
+        'estado' => Publicacion::ESTADO_ACTIVA,
+    ]);
+    $pubConFotosYResenas->fotos()->create(['ruta' => 'publicaciones/1/segunda.jpg', 'orden' => 1]);
+    $pubConFotosYResenas->fotos()->create(['ruta' => 'publicaciones/1/portada.jpg', 'orden' => 0]);
+
+    Resena::factory()->create(['publicacion_id' => $pubConFotosYResenas->id, 'usuario_id' => $comprador1->id, 'puntuacion' => 5]);
+    Resena::factory()->create(['publicacion_id' => $pubConFotosYResenas->id, 'usuario_id' => $comprador2->id, 'puntuacion' => 4]);
+
+    $pubPausada = Publicacion::factory()->create([
+        'usuario_id' => $productorNoSocio->id,
+        'titulo' => 'Batatas pausadas',
+        'estado' => Publicacion::ESTADO_PAUSADA,
+    ]);
+    $pubPausada->fotos()->create(['ruta' => 'publicaciones/2/portada2.jpg', 'orden' => 0]);
+
+    // Guardar en distinto orden para verificar que devuelve los más recientes primero
+    Favorito::create([
+        'usuario_id' => $usuario->id,
+        'publicacion_id' => $pubPausada->id,
+        'created_at' => now()->subMinutes(5),
+    ]);
+    Favorito::create([
+        'usuario_id' => $usuario->id,
+        'publicacion_id' => $pubConFotosYResenas->id,
+        'created_at' => now(),
+    ]);
+
+    $response = $this->actingAs($usuario)->get(route('favoritos.index'));
+
+    $response->assertOk();
+    $response->assertInertia(fn (Assert $page) => $page
+        ->component('Favoritos/Index')
+        ->has('favoritos', 2)
+        ->where('favoritos.0.publicacion.titulo', 'Zapallos orgánicos')
+        ->has('favoritos.0.publicacion.fotos', 1)
+        ->where('favoritos.0.publicacion.fotos.0.ruta', 'publicaciones/1/portada.jpg')
+        ->where('favoritos.0.publicacion.usuario.socio_validado', true)
+        ->missing('favoritos.0.publicacion.usuario.email')
+        ->where('favoritos.0.publicacion.puntuacion_promedio', 4.5)
+        ->where('favoritos.1.publicacion.titulo', 'Batatas pausadas')
+        ->where('favoritos.1.publicacion.estado', Publicacion::ESTADO_PAUSADA)
+        ->has('favoritos.1.publicacion.fotos', 1)
+        ->where('favoritos.1.publicacion.fotos.0.ruta', 'publicaciones/2/portada2.jpg')
+        ->where('favoritos.1.publicacion.usuario.socio_validado', false)
+        ->where('favoritos.1.publicacion.puntuacion_promedio', null)
     );
 });

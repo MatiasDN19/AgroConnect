@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AsegurarCuentaHabilitada;
+use App\Http\Middleware\AsegurarDosPasos;
 use App\Http\Middleware\AsegurarEmailVerificado;
 use App\Http\Middleware\CabecerasSeguridad;
 use App\Http\Middleware\EnsureUserIsAdmin;
@@ -33,9 +34,15 @@ return Application::configure(basePath: dirname(__DIR__))
             AsegurarCuentaHabilitada::class,
         ]);
 
+        $middleware->group('admin', [
+            EnsureUserIsAdmin::class,
+            AsegurarDosPasos::class,
+        ]);
+
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
             'verified' => AsegurarEmailVerificado::class,
+            'dos-pasos' => AsegurarDosPasos::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
