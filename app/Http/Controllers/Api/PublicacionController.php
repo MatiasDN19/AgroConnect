@@ -6,65 +6,47 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CambiarEstadoPublicacionRequest;
 use App\Http\Requests\StorePublicacionRequest;
 use App\Http\Requests\UpdatePublicacionRequest;
+use App\Http\Resources\CategoriaResource;
 use App\Http\Resources\PublicacionResource;
 use App\Models\Publicacion;
-use App\Models\User;
+use App\Services\PublicacionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Facades\DB;
 
 class PublicacionController extends Controller
 {
+    public function __construct(private PublicacionService $publicacionService) {}
+
     /**
-     * Listar publicaciones activas con soporte de filtro por categoría y orden por distancia.
+     * Listar publicaciones activas con búsqueda (?q=), categoría, cercanía (?lat=&lng=),
+     * paginación (12 por página) y categorías con su conteo de activas.
      */
     public function index(Request $request): AnonymousResourceCollection
     {
         $hasUbicacion = $request->filled('lat') && $request->filled('lng');
+        $q = $request->input('q');
 
-        $query = Publicacion::query()
-            ->where('publicaciones.estado', Publicacion::ESTADO_ACTIVA)
-            ->when($request->filled('categoria_id'), function ($query) use ($request) {
-                $query->where('publicaciones.categoria_id', $request->input('categoria_id'));
-            })
-            ->orderByDesc(
-                User::selectRaw('COALESCE(socio_validado, 0)')->whereColumn('users.id', 'publicaciones.usuario_id')
-            );
-
-        if ($hasUbicacion) {
-            $userLat = (float) $request->input('lat');
-            $userLng = (float) $request->input('lng');
-
-            $cosFormula = "cos(radians({$userLat})) * cos(radians(users.lat)) * cos(radians(users.lng) - radians({$userLng})) + sin(radians({$userLat})) * sin(radians(users.lat))";
-
-            $clamped = match (DB::connection()->getDriverName()) {
-                'mysql', 'mariadb' => "LEAST(1.0, GREATEST(-1.0, {$cosFormula}))",
-                default => "min(1.0, max(-1.0, {$cosFormula}))",
-            };
-
-            $haversine = "(6371 * acos({$clamped}))";
-
-            $query->join('users', 'publicaciones.usuario_id', '=', 'users.id')
-                ->select('publicaciones.*')
-                ->selectRaw("{$haversine} as distancia")
-                ->orderByRaw('CASE WHEN users.lat IS NOT NULL AND users.lng IS NOT NULL THEN 0 ELSE 1 END')
-                ->orderByRaw("{$haversine} ASC")
-                ->orderBy('publicaciones.created_at', 'desc');
-        } else {
-            $query->latest('publicaciones.created_at');
-        }
-
-        $publicaciones = $query
+        $publicaciones = $this->publicacionService->consultaMarketplace(
+            q: $q ? (string) $q : null,
+            categoriaId: $request->input('categoria_id'),
+            lat: $hasUbicacion ? (float) $request->input('lat') : null,
+            lng: $hasUbicacion ? (float) $request->input('lng') : null,
+        )
             ->with([
                 'categoria:id,nombre',
                 'usuario:id,name,telefono,localidad,socio_validado',
                 'fotos' => fn ($q) => $q->orderBy('orden')->limit(1),
             ])
             ->withAvg('resenas as puntuacion_promedio', 'puntuacion')
-            ->get();
+            ->paginate(12)
+            ->withQueryString();
 
-        return PublicacionResource::collection($publicaciones);
+        $categorias = $this->publicacionService->categoriasConConteo();
+
+        return PublicacionResource::collection($publicaciones)->additional([
+            'categorias' => CategoriaResource::collection($categorias),
+        ]);
     }
 
     /**
@@ -106,12 +88,24 @@ class PublicacionController extends Controller
      */
     public function store(StorePublicacionRequest $request): JsonResponse
     {
+        $validated = $request->validated();
+        $fotos = $request->file('fotos', []);
+        unset($validated['fotos']);
+
         $publicacion = Publicacion::create([
-            ...$request->validated(),
+            ...$validated,
             'usuario_id' => $request->user()->id,
         ]);
 
-        $publicacion->load(['categoria:id,nombre', 'usuario:id,name,telefono,localidad,socio_validado']);
+        if (! empty($fotos)) {
+            $this->publicacionService->guardarFotos($publicacion, is_array($fotos) ? $fotos : []);
+        }
+
+        $publicacion->load([
+            'categoria:id,nombre',
+            'usuario:id,name,telefono,localidad,socio_validado',
+            'fotos' => fn ($q) => $q->orderBy('orden'),
+        ]);
 
         return (new PublicacionResource($publicacion))
             ->response()
@@ -123,9 +117,26 @@ class PublicacionController extends Controller
      */
     public function update(UpdatePublicacionRequest $request, Publicacion $publicacion): PublicacionResource
     {
-        $publicacion->update($request->validated());
+        $validated = $request->validated();
+        $fotos = $request->file('fotos', []);
+        $fotosEliminar = $request->input('fotos_eliminar', []);
+        $fotosOrden = $request->input('fotos_orden');
+        unset($validated['fotos'], $validated['fotos_eliminar'], $validated['fotos_orden']);
 
-        $publicacion->load(['categoria:id,nombre', 'usuario:id,name,telefono,localidad,socio_validado']);
+        $publicacion->update($validated);
+
+        $this->publicacionService->actualizarFotos(
+            $publicacion,
+            is_array($fotos) ? $fotos : [],
+            is_array($fotosEliminar) ? $fotosEliminar : [],
+            is_array($fotosOrden) ? $fotosOrden : null,
+        );
+
+        $publicacion->load([
+            'categoria:id,nombre',
+            'usuario:id,name,telefono,localidad,socio_validado',
+            'fotos' => fn ($q) => $q->orderBy('orden'),
+        ]);
 
         return new PublicacionResource($publicacion);
     }

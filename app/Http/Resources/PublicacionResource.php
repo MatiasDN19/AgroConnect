@@ -38,7 +38,12 @@ class PublicacionResource extends JsonResource
                 'socio_validado' => (bool) $this->usuario->socio_validado,
             ]),
             'categoria' => new CategoriaResource($this->whenLoaded('categoria')),
-            'fotos' => $this->whenLoaded('fotos'),
+            'fotos' => $this->whenLoaded('fotos', fn () => $this->fotos->map(fn ($foto) => [
+                'id' => $foto->id,
+                'ruta' => $foto->ruta,
+                'url' => $foto->url,
+                'orden' => $foto->orden,
+            ])->values()),
             'resenas' => $this->whenLoaded('resenas'),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
