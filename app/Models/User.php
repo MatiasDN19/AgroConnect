@@ -79,6 +79,26 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Calcula la distancia en kilómetros (redondeada a 1 decimal) entre este usuario y otro,
+     * usando la fórmula de Haversine. Devuelve null si alguno no tiene coordenadas.
+     */
+    public function distanciaKmHasta(?self $otro): ?float
+    {
+        if (! $otro || $this->lat === null || $this->lng === null || $otro->lat === null || $otro->lng === null) {
+            return null;
+        }
+
+        $lat1 = deg2rad((float) $this->lat);
+        $lng1 = deg2rad((float) $this->lng);
+        $lat2 = deg2rad((float) $otro->lat);
+        $lng2 = deg2rad((float) $otro->lng);
+
+        $clampedCos = min(1.0, max(-1.0, sin($lat1) * sin($lat2) + cos($lat1) * cos($lat2) * cos($lng2 - $lng1)));
+
+        return round(6371 * acos($clampedCos), 1);
+    }
+
+    /**
      * Enviar la notificación de verificación de correo electrónico.
      */
     public function sendEmailVerificationNotification(): void

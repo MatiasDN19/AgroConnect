@@ -25,6 +25,7 @@ class PublicacionResource extends JsonResource
             'stock' => $this->stock,
             'estado' => $this->estado,
             'distancia' => $this->whenNotNull($this->distancia),
+            'distancia_km' => $this->whenNotNull($this->distancia_km),
             'es_favorito' => $this->when(isset($this->es_favorito), (bool) $this->es_favorito),
             'puntuacion_promedio' => isset($this->puntuacion_promedio)
                 ? (float) $this->puntuacion_promedio
@@ -32,10 +33,8 @@ class PublicacionResource extends JsonResource
             'usuario' => $this->whenLoaded('usuario', fn () => [
                 'id' => $this->usuario->id,
                 'name' => $this->usuario->name,
-                'email' => $this->usuario->email ?? null,
                 'telefono' => $this->usuario->telefono,
-                'lat' => $this->usuario->lat,
-                'lng' => $this->usuario->lng,
+                'localidad' => $this->usuario->localidad,
                 'socio_validado' => (bool) $this->usuario->socio_validado,
             ]),
             'categoria' => new CategoriaResource($this->whenLoaded('categoria')),

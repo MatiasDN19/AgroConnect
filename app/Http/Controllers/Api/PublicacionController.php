@@ -58,7 +58,7 @@ class PublicacionController extends Controller
         $publicaciones = $query
             ->with([
                 'categoria:id,nombre',
-                'usuario:id,name,telefono,lat,lng,socio_validado',
+                'usuario:id,name,telefono,localidad,socio_validado',
                 'fotos' => fn ($q) => $q->orderBy('orden')->limit(1),
             ])
             ->withAvg('resenas as puntuacion_promedio', 'puntuacion')
@@ -80,7 +80,7 @@ class PublicacionController extends Controller
         }
 
         $publicacion->load([
-            'usuario:id,name,email,telefono,lat,lng,socio_validado',
+            'usuario:id,name,telefono,localidad,lat,lng,socio_validado',
             'categoria:id,nombre,descripcion',
             'resenas.usuario:id,name',
             'fotos' => fn ($q) => $q->orderBy('orden'),
@@ -90,6 +90,12 @@ class PublicacionController extends Controller
             $publicacion->es_favorito = $publicacion->favoritos()
                 ->where('usuario_id', $user->id)
                 ->exists();
+        }
+
+        $publicacion->distancia_km = $user?->distanciaKmHasta($publicacion->usuario);
+
+        if ($publicacion->usuario) {
+            $publicacion->usuario->makeHidden(['email', 'lat', 'lng']);
         }
 
         return new PublicacionResource($publicacion);
@@ -105,7 +111,7 @@ class PublicacionController extends Controller
             'usuario_id' => $request->user()->id,
         ]);
 
-        $publicacion->load(['categoria:id,nombre', 'usuario:id,name,telefono,lat,lng,socio_validado']);
+        $publicacion->load(['categoria:id,nombre', 'usuario:id,name,telefono,localidad,socio_validado']);
 
         return (new PublicacionResource($publicacion))
             ->response()
@@ -119,7 +125,7 @@ class PublicacionController extends Controller
     {
         $publicacion->update($request->validated());
 
-        $publicacion->load(['categoria:id,nombre', 'usuario:id,name,telefono,lat,lng,socio_validado']);
+        $publicacion->load(['categoria:id,nombre', 'usuario:id,name,telefono,localidad,socio_validado']);
 
         return new PublicacionResource($publicacion);
     }
