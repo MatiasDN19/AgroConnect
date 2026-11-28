@@ -1,0 +1,607 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../models/publicacion.dart';
+import '../../services/api_exception.dart';
+import '../../services/publicaciones_service.dart';
+import '../../theme/app_theme.dart';
+import '../../utils/categorias.dart';
+import '../../utils/formato.dart';
+import '../../widgets/auth/partes_auth.dart';
+
+/// Detalle de una publicación (KAN-118): galería, precio, stock, descripción
+/// y el productor con su teléfono. Arranca mostrando lo que ya se sabía por
+/// la tarjeta del inicio y completa el resto cuando responde la API.
+///
+/// Se suman en sus tarjetas: reseñas (KAN-127), WhatsApp (KAN-182),
+/// solicitar compra (KAN-120), favorito (KAN-191), denunciar (KAN-133),
+/// localidad y distancia (KAN-335) y cambiar el estado (KAN-107).
+class PublicacionDetailScreen extends StatefulWidget {
+  const PublicacionDetailScreen({
+    super.key,
+    required this.id,
+    this.inicial,
+    this.servicio,
+  });
+
+  final int id;
+
+  /// Lo que ya mostraba la tarjeta, para no arrancar con la pantalla vacía.
+  final Publicacion? inicial;
+  final PublicacionesService? servicio;
+
+  @override
+  State<PublicacionDetailScreen> createState() =>
+      _PublicacionDetailScreenState();
+}
+
+class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
+  late final PublicacionesService _servicio =
+      widget.servicio ?? PublicacionesService();
+  late Publicacion? _publicacion = widget.inicial;
+  bool _completa = false;
+  String? _error;
+  bool _noDisponible = false;
+
+  // El título va en la barra de arriba solo cuando la galería ya se achicó al
+  // bajar; con la galería abierta ya está escrito abajo, en grande.
+  final _scroll = ScrollController();
+  bool _galeriaAchicada = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_alDesplazar);
+    _cargar();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _alDesplazar() {
+    final altoGaleria = MediaQuery.sizeOf(context).width * 3 / 4;
+    final achicada = _scroll.offset > altoGaleria - kToolbarHeight - 24;
+    if (achicada != _galeriaAchicada) {
+      setState(() => _galeriaAchicada = achicada);
+    }
+  }
+
+  Future<void> _cargar() async {
+    setState(() => _error = null);
+    try {
+      final publicacion = await _servicio.detalle(widget.id);
+      if (mounted) {
+        setState(() {
+          _publicacion = publicacion;
+          _completa = true;
+        });
+      }
+    } on NoEncontrado {
+      if (mounted) setState(() => _noDisponible = true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.mensaje);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _publicacion;
+
+    if (_noDisponible) {
+      return const _Mensaje(
+        icono: LucideIcons.packageX,
+        texto: 'Esta publicación ya no está disponible.',
+      );
+    }
+    if (p == null) {
+      return _error == null
+          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          : _Mensaje(
+              icono: LucideIcons.wifiOff,
+              texto: _error!,
+              alReintentar: _cargar,
+            );
+    }
+
+    final textos = Theme.of(context).textTheme;
+    final ancho = MediaQuery.sizeOf(context).width;
+
+    return Scaffold(
+      body: CustomScrollView(
+        controller: _scroll,
+        slivers: [
+          SliverAppBar(
+            pinned: true,
+            expandedHeight: ancho * 3 / 4,
+            backgroundColor: Colors.white,
+            foregroundColor: AppColors.tinta,
+            title: AnimatedOpacity(
+              opacity: _galeriaAchicada ? 1 : 0,
+              duration: const Duration(milliseconds: 150),
+              child: Text(
+                p.titulo,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            flexibleSpace: FlexibleSpaceBar(
+              collapseMode: CollapseMode.parallax,
+              background: _Galeria(publicacion: p),
+            ),
+            leading: const Padding(
+              padding: EdgeInsets.all(8),
+              child: _BotonVolver(),
+            ),
+          ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              32 + MediaQuery.paddingOf(context).bottom,
+            ),
+            sliver: SliverList.list(
+              children: [
+                _Etiquetas(publicacion: p),
+                const SizedBox(height: 10),
+                Text(p.titulo, style: textos.headlineSmall),
+                const SizedBox(height: 10),
+                _Precio(publicacion: p),
+                const SizedBox(height: 6),
+                _StockYResenas(publicacion: p),
+                if (_error != null) ...[
+                  const SizedBox(height: 16),
+                  AvisoError(_error!),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: _cargar,
+                    child: const Text('Reintentar'),
+                  ),
+                ] else if (!_completa) ...[
+                  const SizedBox(height: 24),
+                  const Center(child: CircularProgressIndicator()),
+                ] else ...[
+                  const SizedBox(height: 20),
+                  _Seccion(
+                    titulo: 'Descripción',
+                    child: Text(
+                      p.descripcion.trim().isEmpty
+                          ? 'El productor no agregó una descripción.'
+                          : p.descripcion,
+                      style: textos.bodyMedium?.copyWith(height: 1.5),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  _Seccion(
+                    titulo: 'Productor',
+                    child: _Productor(productor: p.productor),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fotos deslizables con un contador ("2 / 5"). Sin fotos, el fondo e ícono
+/// de su categoría, como en la tarjeta.
+class _Galeria extends StatefulWidget {
+  const _Galeria({required this.publicacion});
+
+  final Publicacion publicacion;
+
+  @override
+  State<_Galeria> createState() => _GaleriaState();
+}
+
+class _GaleriaState extends State<_Galeria> {
+  int _actual = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final fotos = widget.publicacion.fotos;
+    if (fotos.isEmpty) {
+      final estilo = estiloCategoria(widget.publicacion.categoria?.nombre);
+      return DecoratedBox(
+        decoration: BoxDecoration(gradient: estilo.degrade),
+        child: Center(
+          child: Icon(
+            estilo.icono,
+            size: 72,
+            color: estilo.color.withValues(alpha: 0.5),
+            semanticLabel: 'Sin fotos',
+          ),
+        ),
+      );
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PageView.builder(
+          itemCount: fotos.length,
+          onPageChanged: (i) => setState(() => _actual = i),
+          itemBuilder: (_, i) => Image.network(
+            fotos[i],
+            fit: BoxFit.cover,
+            semanticLabel:
+                'Foto ${i + 1} de ${fotos.length} de ${widget.publicacion.titulo}',
+            errorBuilder: (_, _, _) => const ColoredBox(
+              color: Color(0xFFE2E8F0),
+              child: Center(child: Icon(LucideIcons.imageOff)),
+            ),
+          ),
+        ),
+        if (fotos.length > 1)
+          Positioned(
+            right: 12,
+            bottom: 12,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xB30F2540), // tinta al 70 %
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                '${_actual + 1} / ${fotos.length}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Volver, sobre un círculo blanco para que se vea encima de cualquier foto.
+class _BotonVolver extends StatelessWidget {
+  const _BotonVolver();
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: const CircleBorder(),
+      elevation: 1,
+      child: IconButton(
+        tooltip: 'Volver',
+        icon: const Icon(LucideIcons.arrowLeft, size: 20),
+        color: AppColors.tinta,
+        onPressed: () => Navigator.of(context).maybePop(),
+      ),
+    );
+  }
+}
+
+class _Etiquetas extends StatelessWidget {
+  const _Etiquetas({required this.publicacion});
+
+  final Publicacion publicacion;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = publicacion;
+    final estilo = estiloCategoria(p.categoria?.nombre);
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        if (p.categoria != null)
+          _Etiqueta(
+            icono: estilo.icono,
+            texto: p.categoria!.nombre,
+            fondo: estilo.fondoClaro,
+            color: estilo.color,
+          ),
+        if (p.productor.esSocio)
+          const _Etiqueta(
+            icono: LucideIcons.badgeCheck,
+            texto: 'Socio del Consorcio',
+            fondo: Color(0xFFFEF3C7), // amber-100
+            color: Color(0xFF92400E), // amber-800
+          ),
+        if (!p.estaActiva)
+          _Etiqueta(
+            icono: LucideIcons.circlePause,
+            texto: switch (p.estado) {
+              'pausada' => 'Pausada',
+              'vendida' => 'Vendida',
+              'bloqueada' => 'Bloqueada',
+              final otro => otro,
+            },
+            fondo: const Color(0xFFF1F5F9), // slate-100
+            color: AppColors.texto2,
+          ),
+      ],
+    );
+  }
+}
+
+class _Etiqueta extends StatelessWidget {
+  const _Etiqueta({
+    required this.icono,
+    required this.texto,
+    required this.fondo,
+    required this.color,
+  });
+
+  final IconData icono;
+  final String texto;
+  final Color fondo;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: fondo,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icono, size: 14, color: color),
+          const SizedBox(width: 5),
+          Text(
+            texto,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Precio extends StatelessWidget {
+  const _Precio({required this.publicacion});
+
+  final Publicacion publicacion;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: formatearPrecio(publicacion.precio),
+            style: const TextStyle(
+              fontFamily: AppFonts.titulos,
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+              color: AppColors.azulProfundo,
+            ),
+          ),
+          if (publicacion.unidad.isNotEmpty)
+            TextSpan(
+              text: '  por ${publicacion.unidad}',
+              style: const TextStyle(fontSize: 15, color: AppColors.texto2),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StockYResenas extends StatelessWidget {
+  const _StockYResenas({required this.publicacion});
+
+  final Publicacion publicacion;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = publicacion;
+    final promedio = p.puntuacionPromedio;
+    final cantidad = p.cantidadResenas;
+    const estilo = TextStyle(color: AppColors.texto2);
+
+    return Wrap(
+      spacing: 16,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              LucideIcons.package,
+              size: 16,
+              color: p.stock > 0 ? AppColors.exito : AppColors.error,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              p.stock > 0
+                  ? '${p.stock} disponible${p.stock == 1 ? '' : 's'}'
+                  : 'Sin stock',
+              style: estilo,
+            ),
+          ],
+        ),
+        if (promedio != null)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.star_rounded,
+                size: 18,
+                color: Color(0xFFF59E0B), // amber-500
+              ),
+              const SizedBox(width: 3),
+              Text(
+                '${promedio.toStringAsFixed(1).replaceAll('.', ',')}'
+                '${cantidad == null ? '' : ' · $cantidad reseña${cantidad == 1 ? '' : 's'}'}',
+                style: estilo,
+              ),
+            ],
+          )
+        else if (cantidad == 0)
+          const Text('Todavía sin reseñas', style: estilo),
+      ],
+    );
+  }
+}
+
+class _Seccion extends StatelessWidget {
+  const _Seccion({required this.titulo, required this.child});
+
+  final String titulo;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(titulo, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        child,
+      ],
+    );
+  }
+}
+
+class _Productor extends StatelessWidget {
+  const _Productor({required this.productor});
+
+  final Productor productor;
+
+  Future<void> _llamar(BuildContext context, String telefono) async {
+    final numero = telefono.replaceAll(RegExp(r'[^\d+]'), '');
+    var abrio = false;
+    try {
+      abrio = await launchUrl(Uri(scheme: 'tel', path: numero));
+    } catch (_) {
+      abrio = false;
+    }
+    if (!abrio && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No pudimos abrir el teléfono.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final telefono = productor.telefono;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: const Color(0xFFE0F2FE), // sky-100
+                  child: Text(
+                    productor.nombre.isEmpty
+                        ? '?'
+                        : productor.nombre.trim()[0].toUpperCase(),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.azulProfundo,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        productor.nombre,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.tinta,
+                        ),
+                      ),
+                      if (productor.esSocio)
+                        const Text(
+                          'Socio del Consorcio de Laguna Naineck',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF92400E), // amber-800
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (telefono != null) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => _llamar(context, telefono),
+                icon: const Icon(LucideIcons.phone, size: 18),
+                label: Text('Llamar al $telefono'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                  foregroundColor: AppColors.tinta,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Pantalla entera para "no disponible" o un error sin datos para mostrar.
+class _Mensaje extends StatelessWidget {
+  const _Mensaje({required this.icono, required this.texto, this.alReintentar});
+
+  final IconData icono;
+  final String texto;
+  final VoidCallback? alReintentar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icono, size: 48, color: const Color(0xFF94A3B8)),
+              const SizedBox(height: 12),
+              Text(
+                texto,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.texto2),
+              ),
+              if (alReintentar != null) ...[
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: alReintentar,
+                  child: const Text('Reintentar'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

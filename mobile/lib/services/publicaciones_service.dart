@@ -21,6 +21,14 @@ class PublicacionesService {
     return _lista(respuesta['data']);
   }
 
+  /// El detalle: todas las fotos, la descripción completa y las reseñas.
+  /// Si la publicación ya no existe (o está bloqueada), tira NoEncontrado.
+  Future<Publicacion> detalle(int id) async {
+    final respuesta =
+        await _api.get('/publicaciones/$id') as Map<String, dynamic>;
+    return Publicacion.fromJson(respuesta['data'] as Map<String, dynamic>);
+  }
+
   /// "Sugeridos para vos": según lo que le interesa a cada uno.
   Future<List<Publicacion>> sugeridas() async {
     final respuesta = await _api.get('/publicaciones/sugeridas');
