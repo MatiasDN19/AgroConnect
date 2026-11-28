@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\ActividadController;
 use App\Http\Controllers\Admin\ConfiguracionController;
 use App\Http\Controllers\Admin\ExportacionController;
 use App\Http\Controllers\Admin\MetricasController;
@@ -83,6 +84,7 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/admin/resumen', [MetricasController::class, 'index'])->name('admin.resumen');
     Route::get('/admin/metricas', [MetricasController::class, 'index'])->name('admin.metricas.index');
+    Route::get('/admin/actividad', [ActividadController::class, 'index'])->name('admin.actividad.index');
     Route::resource('categorias', CategoriaController::class);
     Route::get('/admin/denuncias', [DenunciaController::class, 'index'])->name('admin.denuncias.index');
     Route::patch('/admin/denuncias/{denuncia}', [DenunciaController::class, 'update'])->name('admin.denuncias.update');

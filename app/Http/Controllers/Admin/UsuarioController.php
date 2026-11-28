@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CambiarRolUsuarioRequest;
+use App\Models\Auditoria;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -79,6 +80,14 @@ class UsuarioController extends Controller
             }
         }
 
+        $accion = $usuario->estaInhabilitado() ? 'inhabilitar_usuario' : 'reactivar_usuario';
+        Auditoria::registrar(
+            admin: $request->user(),
+            accion: $accion,
+            auditable: $usuario,
+            ipORequest: $request
+        );
+
         $mensaje = $usuario->estaInhabilitado()
             ? 'Usuario inhabilitado correctamente.'
             : 'Usuario reactivado correctamente.';
@@ -108,9 +117,22 @@ class UsuarioController extends Controller
             abort(403, 'No podés modificar tu propio rol de administrador.');
         }
 
+        $rolAnterior = $usuario->rol;
+
         $usuario->update([
             'rol' => $nuevoRol,
         ]);
+
+        Auditoria::registrar(
+            admin: $request->user(),
+            accion: 'cambiar_rol',
+            auditable: $usuario,
+            detalle: [
+                'rol_anterior' => $rolAnterior,
+                'rol_nuevo' => $nuevoRol,
+            ],
+            ipORequest: $request
+        );
 
         return back()->with('success', 'Rol de usuario actualizado correctamente.');
     }
