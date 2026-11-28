@@ -6,9 +6,11 @@ use App\Http\Middleware\AsegurarEmailVerificado;
 use App\Http\Middleware\CabecerasSeguridad;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\HandleInertiaRequests;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -49,6 +51,27 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        $exceptions->render(function (AuthenticationException $exception, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Tu sesión venció o no iniciaste sesión.',
+                    'code' => 'no_autenticado',
+                ], 401);
+            }
+        });
+
+        $exceptions->render(function (ThrottleRequestsException $exception, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                $headers = $exception->getHeaders();
+                $seconds = $headers['Retry-After'] ?? 60;
+
+                return response()->json([
+                    'message' => "Demasiados intentos. Probá de nuevo en {$seconds} segundos.",
+                    'code' => 'demasiados_intentos',
+                ], 429, $headers);
+            }
+        });
 
         $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
             if ($request->is('api/*') || $request->expectsJson()) {
