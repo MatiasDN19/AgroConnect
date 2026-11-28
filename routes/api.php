@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\PlanNutrirController;
 use App\Http\Controllers\Api\PublicacionController;
 use App\Http\Controllers\Api\PushTokenController;
 use App\Http\Controllers\Api\ResenaController;
+use App\Http\Controllers\Api\SolicitudCompraController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -43,7 +44,15 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::post('/denuncias', [DenunciaController::class, 'store'])->middleware('throttle:envios');
         Route::post('/publicaciones/{publicacion}/denuncias', [DenunciaController::class, 'store'])->middleware('throttle:envios');
+
+        Route::post('/publicaciones/{publicacion}/solicitudes-compra', [SolicitudCompraController::class, 'store'])->middleware('throttle:envios');
     });
+
+    Route::get('/solicitudes-compra/recibidas', [SolicitudCompraController::class, 'recibidas']);
+    Route::get('/solicitudes-compra/enviadas', [SolicitudCompraController::class, 'enviadas']);
+    Route::get('/solicitudes-compra/pendientes/cantidad', [SolicitudCompraController::class, 'cantidadPendientes']);
+    Route::patch('/solicitudes-compra/{solicitud}', [SolicitudCompraController::class, 'resolve']);
+    Route::patch('/solicitudes-compra/{solicitud}/cancelar', [SolicitudCompraController::class, 'cancelar']);
 
     Route::get('/publicaciones/{publicacion}/resenas', [ResenaController::class, 'index']);
 
