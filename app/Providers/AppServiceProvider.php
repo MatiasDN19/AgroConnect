@@ -82,5 +82,13 @@ class AppServiceProvider extends ServiceProvider
                 ->by($key)
                 ->response($buildRateLimitResponse);
         });
+
+        RateLimiter::for('api-recuperar-contrasena', function (Request $request) use ($buildRateLimitResponse) {
+            $email = Str::lower($request->input('email', ''));
+
+            return Limit::perMinute(5)
+                ->by($email.'|'.$request->ip())
+                ->response($buildRateLimitResponse);
+        });
     }
 }
