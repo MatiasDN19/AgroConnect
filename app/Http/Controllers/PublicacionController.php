@@ -236,6 +236,17 @@ class PublicacionController extends Controller
             'fotos' => fn ($q) => $q->orderBy('orden'),
         ]);
 
+        // Marcar compra verificada en cada reseña sin consultas N+1 (KAN-304)
+        $compradoresAceptados = $publicacion->solicitudesCompra()
+            ->where('estado', SolicitudCompra::ESTADO_ACEPTADA)
+            ->pluck('usuario_id')
+            ->flip()
+            ->all();
+
+        $publicacion->resenas->each(function ($resena) use ($compradoresAceptados) {
+            $resena->compra_verificada = isset($compradoresAceptados[$resena->usuario_id]);
+        });
+
         // Denuncia del usuario logueado sobre esta publicación (KAN-65), para que el detalle
         // muestre "ya la denunciaste" en vez del formulario. Solo estado y fecha: nada más hace falta.
         $miDenuncia = $publicacion->denuncias()

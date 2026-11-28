@@ -20,6 +20,7 @@ class ResenaResource extends JsonResource
             'publicacion_id' => $this->publicacion_id,
             'puntuacion' => $this->puntuacion,
             'comentario' => $this->comentario,
+            'compra_verificada' => (bool) ($this->compra_verificada ?? $this->esCompraVerificada()),
             'usuario' => $this->whenLoaded('usuario', fn () => [
                 'id' => $this->usuario->id,
                 'name' => $this->usuario->name,

@@ -2,6 +2,7 @@
 
 use App\Models\Publicacion;
 use App\Models\Resena;
+use App\Models\SolicitudCompra;
 use App\Models\User;
 use Laravel\Sanctum\Sanctum;
 
@@ -147,4 +148,43 @@ test('la puntuacion es obligatoria y debe ser entre 1 y 5', function () {
     $this->postJson("/api/publicaciones/{$publicacion->id}/resenas", ['puntuacion' => 6])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['puntuacion']);
+});
+
+test('el listado de resenas via API incluye el campo compra_verificada segun corresponda (KAN-304)', function () {
+    $dueno = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $compradorVerificado = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $compradorNoVerificado = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $publicacion = Publicacion::factory()->create(['usuario_id' => $dueno->id]);
+
+    SolicitudCompra::create([
+        'usuario_id' => $compradorVerificado->id,
+        'publicacion_id' => $publicacion->id,
+        'cantidad' => 2,
+        'estado' => SolicitudCompra::ESTADO_ACEPTADA,
+    ]);
+
+    $resenaVerificada = Resena::factory()->create([
+        'publicacion_id' => $publicacion->id,
+        'usuario_id' => $compradorVerificado->id,
+        'puntuacion' => 5,
+    ]);
+
+    $resenaNoVerificada = Resena::factory()->create([
+        'publicacion_id' => $publicacion->id,
+        'usuario_id' => $compradorNoVerificado->id,
+        'puntuacion' => 3,
+    ]);
+
+    Sanctum::actingAs($compradorVerificado);
+
+    $response = $this->getJson("/api/publicaciones/{$publicacion->id}/resenas");
+
+    $response->assertOk();
+    $data = $response->json('data');
+
+    $itemVerificado = collect($data)->firstWhere('id', $resenaVerificada->id);
+    $itemNoVerificado = collect($data)->firstWhere('id', $resenaNoVerificada->id);
+
+    expect($itemVerificado['compra_verificada'])->toBeTrue();
+    expect($itemNoVerificado['compra_verificada'])->toBeFalse();
 });

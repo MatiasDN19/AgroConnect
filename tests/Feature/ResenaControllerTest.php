@@ -2,7 +2,9 @@
 
 use App\Models\Publicacion;
 use App\Models\Resena;
+use App\Models\SolicitudCompra;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia;
 
 test('los invitados no autenticados son redirigidos al login al intentar crear una reseña', function () {
     $publicacion = Publicacion::factory()->create();
@@ -164,4 +166,85 @@ test('la creación de reseña rechaza comentarios que exceden los 2000 caractere
 
     $response->assertSessionHasErrors(['comentario']);
     $this->assertDatabaseEmpty('resenas');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Tests de compra verificada en reseñas (KAN-304)
+|--------------------------------------------------------------------------
+*/
+
+test('el detalle de publicación marca compra_verificada true cuando el comprador tiene una solicitud aceptada', function () {
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $comprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $publicacion = Publicacion::factory()->create(['usuario_id' => $productor->id]);
+
+    SolicitudCompra::create([
+        'usuario_id' => $comprador->id,
+        'publicacion_id' => $publicacion->id,
+        'cantidad' => 1,
+        'estado' => SolicitudCompra::ESTADO_ACEPTADA,
+    ]);
+
+    $resena = Resena::factory()->create([
+        'usuario_id' => $comprador->id,
+        'publicacion_id' => $publicacion->id,
+        'puntuacion' => 5,
+        'comentario' => 'Compré y todo excelente.',
+    ]);
+
+    expect($resena->esCompraVerificada())->toBeTrue();
+
+    $response = $this->actingAs($comprador)
+        ->get(route('publicaciones.show', $publicacion));
+
+    $response->assertOk();
+    $response->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('Publicaciones/Show')
+        ->has('publicacion.resenas', 1)
+        ->where('publicacion.resenas.0.id', $resena->id)
+        ->where('publicacion.resenas.0.compra_verificada', true)
+    );
+});
+
+test('el detalle de publicación marca compra_verificada false si el autor no tiene solicitud aceptada', function () {
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $comprador1 = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $comprador2 = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $publicacion = Publicacion::factory()->create(['usuario_id' => $productor->id]);
+
+    // Comprador 1 tiene solicitud pendiente (no aceptada)
+    SolicitudCompra::create([
+        'usuario_id' => $comprador1->id,
+        'publicacion_id' => $publicacion->id,
+        'cantidad' => 1,
+        'estado' => SolicitudCompra::ESTADO_PENDIENTE,
+    ]);
+
+    $resena1 = Resena::factory()->create([
+        'usuario_id' => $comprador1->id,
+        'publicacion_id' => $publicacion->id,
+        'puntuacion' => 4,
+    ]);
+
+    // Comprador 2 no tiene solicitud alguna
+    $resena2 = Resena::factory()->create([
+        'usuario_id' => $comprador2->id,
+        'publicacion_id' => $publicacion->id,
+        'puntuacion' => 3,
+    ]);
+
+    expect($resena1->esCompraVerificada())->toBeFalse();
+    expect($resena2->esCompraVerificada())->toBeFalse();
+
+    $response = $this->actingAs($comprador1)
+        ->get(route('publicaciones.show', $publicacion));
+
+    $response->assertOk();
+    $response->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('Publicaciones/Show')
+        ->has('publicacion.resenas', 2)
+        ->where('publicacion.resenas.0.compra_verificada', false)
+        ->where('publicacion.resenas.1.compra_verificada', false)
+    );
 });
