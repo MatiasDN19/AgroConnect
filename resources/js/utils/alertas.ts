@@ -71,11 +71,24 @@ export function actualizarContador() {
     router.reload({ only: ['alertas_no_leidas', 'flash'], async: true });
 }
 
-// Marca varias de una (KAN-323). El backend todavía no tiene un "marcar todas":
-// se marcan de a una, en paralelo (suelen ser pocas). Cuando exista el endpoint,
-// alcanza con cambiar esta función.
-export async function marcarTodasLeidas(ids: number[]) {
-    await Promise.all(ids.map((id) => marcarLeida(id)));
+// Marca todas las no leídas del usuario en un solo pedido (endpoint de KAN-348).
+// Devuelve cuántas marcó el servidor, o null si falló, para que la página
+// pueda deshacer lo que ya mostró como leído.
+export async function marcarTodasLeidas(): Promise<number | null> {
+    try {
+        const respuesta = await fetch(route('alertas.marcar-todas'), {
+            method: 'PATCH',
+            headers: {
+                Accept: 'application/json',
+                'X-XSRF-TOKEN': tokenXsrf(),
+            },
+        });
+        if (!respuesta.ok) return null;
+        const { marcadas } = (await respuesta.json()) as { marcadas: number };
+        return marcadas;
+    } catch {
+        return null;
+    }
 }
 
 export async function marcarLeida(id: number) {
