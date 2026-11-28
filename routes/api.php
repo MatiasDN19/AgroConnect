@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AlertaController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\DenunciaController;
+use App\Http\Controllers\Api\FavoritoController;
 use App\Http\Controllers\Api\PlanNutrirController;
 use App\Http\Controllers\Api\PublicacionController;
 use App\Http\Controllers\Api\PushTokenController;
@@ -28,6 +29,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/publicaciones', [PublicacionController::class, 'index']);
     Route::get('/publicaciones/sugeridas', [PublicacionController::class, 'sugeridas']);
     Route::get('/publicaciones/{publicacion}', [PublicacionController::class, 'show']);
+
+    Route::get('/favoritos', [FavoritoController::class, 'index']);
+    Route::post('/publicaciones/{publicacion}/favorito', [FavoritoController::class, 'store']);
+    Route::delete('/publicaciones/{publicacion}/favorito', [FavoritoController::class, 'destroy']);
 
     Route::middleware('verified')->group(function () {
         Route::post('/publicaciones', [PublicacionController::class, 'store']);

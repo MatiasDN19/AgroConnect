@@ -25,6 +25,7 @@ class PublicacionResource extends JsonResource
             'stock' => $this->stock,
             'estado' => $this->estado,
             'distancia' => $this->whenNotNull($this->distancia),
+            'es_favorito' => $this->when(isset($this->es_favorito), (bool) $this->es_favorito),
             'puntuacion_promedio' => isset($this->puntuacion_promedio)
                 ? (float) $this->puntuacion_promedio
                 : ($this->relationLoaded('resenas') ? $this->puntuacionPromedio() : null),

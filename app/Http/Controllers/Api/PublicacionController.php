@@ -86,6 +86,12 @@ class PublicacionController extends Controller
             'fotos' => fn ($q) => $q->orderBy('orden'),
         ]);
 
+        if ($user) {
+            $publicacion->es_favorito = $publicacion->favoritos()
+                ->where('usuario_id', $user->id)
+                ->exists();
+        }
+
         return new PublicacionResource($publicacion);
     }
 
