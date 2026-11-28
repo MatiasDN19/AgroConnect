@@ -49,13 +49,16 @@ lib/
   main.dart            Punto de entrada: tema y primera pantalla.
   config/env.dart      URL de la API por entorno.
   theme/app_theme.dart Colores (mismos tokens que tailwind.config.js) y tipografías.
+  models/usuario.dart  Usuario y roles, como los devuelve la API.
+  utils/validaciones.dart  Mismas reglas y mensajes que la web (KAN-313).
   services/
     api_client.dart    Cliente base: URL, token de Sanctum y errores.
+    auth_service.dart  Ingresar, registrarse y cerrar sesión.
+    sesion_service.dart  Al abrir la app: ¿hay una sesión que siga sirviendo?
     api_exception.dart Errores de la API con mensajes en castellano.
     token_storage.dart Token guardado cifrado (Keystore / Keychain).
-  screens/             Una pantalla por archivo (ej. publicaciones_list_screen.dart).
-  widgets/             Piezas reutilizables entre pantallas.
-  models/              Clases de los datos de la API (Publicacion, Categoria...).
+  screens/             Una pantalla por archivo (bienvenida, auth/login, auth/register...).
+  widgets/             Piezas reutilizables entre pantallas (auth/: campos, selector de rol...).
 assets/
   images/              Logo.
   fonts/               Manrope y Bricolage Grotesque (licencia OFL incluida).
@@ -76,5 +79,6 @@ flutter test           # correr los tests
 ## Dependencias
 
 - `http`: pedidos a la API.
+- `url_launcher`: abrir links en el navegador (por ahora, "¿Olvidaste tu contraseña?" abre la web hasta que la API tenga ese endpoint).
 - `flutter_secure_storage`: guardar el token de forma cifrada.
 - `material_ui`: componentes de Material (desde Flutter 3.50 es un paquete aparte).

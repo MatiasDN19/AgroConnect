@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/sesion_service.dart';
 import '../theme/app_theme.dart';
-import 'inicio_screen.dart';
+import 'auth/login_screen.dart';
+import 'sesion_provisoria_screen.dart';
 
 /// Primera pantalla de la app (KAN-352): el degradé de la web con el logo,
 /// el nombre y el lema, que entran escalonados. Mientras se ve, revisa si hay
@@ -28,9 +29,13 @@ class BienvenidaScreen extends StatefulWidget {
   /// se espera a eso, pero no se suma una demora extra.
   final Duration tiempoDeLectura;
 
-  // Todavía no existen el login (KAN-232) ni el inicio (KAN-233): los dos
-  // destinos van a la pantalla provisoria de KAN-351.
-  static Widget _pantallaProvisoria(DestinoInicial _) => const InicioScreen();
+  // Sin sesión, al login (KAN-232). Con sesión, a la app: hasta que exista el
+  // inicio del marketplace (KAN-233), una pantalla provisoria.
+  static Widget _pantallaProvisoria(DestinoInicial destino) =>
+      switch (destino) {
+        DestinoInicial.login => const LoginScreen(),
+        DestinoInicial.app => const SesionProvisoriaScreen(),
+      };
 
   @override
   State<BienvenidaScreen> createState() => _BienvenidaScreenState();
@@ -148,17 +153,7 @@ class _BienvenidaScreenState extends State<BienvenidaScreen>
       child: Scaffold(
         body: DecoratedBox(
           // El mismo degradé que el login de la web (GuestLayout).
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                AppColors.azulClaro,
-                AppColors.azul,
-                AppColors.azulProfundo,
-              ],
-            ),
-          ),
+          decoration: const BoxDecoration(gradient: AppTheme.degradeMarca),
           child: SizedBox.expand(
             child: SafeArea(
               child: Center(
