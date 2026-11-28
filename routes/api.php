@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\ProductorController;
 use App\Http\Controllers\Api\PublicacionController;
 use App\Http\Controllers\Api\PushTokenController;
 use App\Http\Controllers\Api\ResenaController;
+use App\Http\Controllers\Api\SocialController;
 use App\Http\Controllers\Api\SolicitudCompraController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Resources\UsuarioResource;
@@ -21,12 +22,16 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:api-login');
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:api-register');
+Route::post('/auth/{proveedor}', [SocialController::class, 'login'])
+    ->whereIn('proveedor', ['google', 'facebook'])
+    ->middleware('throttle:api-social');
 Route::post('/contrasena/olvide', [CuentaController::class, 'olvideContrasena'])->middleware('throttle:api-recuperar-contrasena');
 Route::get('/categorias', [CategoriaController::class, 'index']);
 Route::get('/plan-nutrir/demanda', [PlanNutrirController::class, 'demanda']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post('/auth/rol', [SocialController::class, 'elegirRol']);
     Route::post('/email/verification-notification', [EmailVerificationNotificationController::class, 'store'])->middleware('throttle:6,1');
     Route::post('/email/reenviar-verificacion', [CuentaController::class, 'reenviarVerificacion'])->middleware('throttle:1,1');
     Route::put('/contrasena', [CuentaController::class, 'cambiarContrasena']);
