@@ -7,7 +7,8 @@ Marketplace agro para el **Consorcio Productivo de Laguna Naineck**. Trabajo Fin
 ## Stack
 
 - **Backend:** Laravel 13 (PHP 8.3+)
-- **Frontend:** React 18 + TypeScript, integrado vía [Inertia.js](https://inertiajs.com) (sin API REST separada)
+- **Frontend web:** React 18 + TypeScript, integrado vía [Inertia.js](https://inertiajs.com)
+- **App móvil:** [Flutter](https://flutter.dev) en `mobile/`, que consume la API REST de `routes/api.php` con tokens de Sanctum
 - **Autenticación:** Laravel Breeze (stack React)
 - **Base de datos:** MySQL 8 (vía Docker, con Laravel Sail)
 - **Testing:** [Pest](https://pestphp.com) (backend)
@@ -109,6 +110,10 @@ sail artisan test
 ```
 
 Los tests viven en `tests/Feature/`, agrupados por tema (`Auth/`, `Policies/`, `Models/`). Usan `RefreshDatabase`, así que corren contra una base limpia cada vez — no hace falta preparar datos a mano salvo los que cada test necesite.
+
+## App móvil (Flutter)
+
+La app vive en [`mobile/`](mobile/) y usa la misma API que el backend expone en `routes/api.php`. Requisitos, cómo correrla en un celular con el Laravel local y la estructura de carpetas están en [`mobile/README.md`](mobile/README.md).
 
 ## Estado del proyecto
 
