@@ -72,15 +72,33 @@ export default function Index({
         const ids = noLeidas.map((a) => a.id);
         if (ids.length === 0) return;
         setMarcando(true);
+        // Se muestran como leídas antes de que responda el servidor; si falla,
+        // se vuelven a dejar como estaban.
         marcarLocal(ids);
-        await marcarTodasLeidas(ids);
-        actualizarContador();
+        const marcadas = await marcarTodasLeidas();
         setMarcando(false);
+
+        if (marcadas === null) {
+            setAlertas((lista) =>
+                lista.map((a) =>
+                    ids.includes(a.id) ? { ...a, leida: false } : a,
+                ),
+            );
+            avisar(
+                'error',
+                'No pudimos marcar las notificaciones. Probá de nuevo.',
+            );
+            return;
+        }
+
+        actualizarContador();
+        // El servidor marca todas las del usuario, aunque no estén en pantalla.
+        const total = Math.max(marcadas, ids.length);
         avisar(
             'exito',
-            ids.length === 1
+            total === 1
                 ? 'Marcamos 1 notificación como leída.'
-                : `Marcamos ${ids.length} notificaciones como leídas.`,
+                : `Marcamos ${total} notificaciones como leídas.`,
         );
     };
 
