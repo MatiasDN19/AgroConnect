@@ -1,10 +1,16 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'screens/inicio_screen.dart';
+import 'screens/bienvenida_screen.dart';
 import 'theme/app_theme.dart';
 
 /// Punto de entrada de la app: Flutter llama a main() al abrirla.
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // "De borde a borde": la app se dibuja también detrás de la barra de estado
+  // y de la de navegación (◁ ○ |||), que quedan transparentes. Sin esto, la de
+  // abajo se ve negra y corta el fondo. SafeArea evita tapar contenido.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   runApp(const AgroConnectApp());
 }
 
@@ -22,7 +28,13 @@ class AgroConnectApp extends StatelessWidget {
       title: 'AgroConnect',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.claro,
-      home: home ?? const InicioScreen(),
+      home: home ?? const BienvenidaScreen(),
+      // Estilo de las barras del sistema por defecto (íconos oscuros). Las
+      // pantallas con fondo oscuro, como la bienvenida, lo cambian.
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: AppTheme.barrasSistema,
+        child: child!,
+      ),
     );
   }
 }
