@@ -44,6 +44,13 @@ class AppTheme {
     systemNavigationBarContrastEnforced: false,
   );
 
+  /// El degradé de la marca: el mismo del login web (GuestLayout).
+  static const degradeMarca = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [AppColors.azulClaro, AppColors.azul, AppColors.azulProfundo],
+  );
+
   /// Lo mismo con íconos blancos, para fondos oscuros (la bienvenida).
   static final barrasSistemaClaras = barrasSistema.copyWith(
     statusBarIconBrightness: Brightness.light,

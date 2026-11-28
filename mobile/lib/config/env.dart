@@ -13,4 +13,8 @@ class Env {
     'API_URL',
     defaultValue: 'http://localhost:8000/api',
   );
+
+  /// La web, para los links que se abren en el navegador (ej. recuperar la
+  /// contraseña). Es la URL de la API sin el "/api" del final.
+  static String get webUrl => apiUrl.replaceFirst(RegExp(r'/api/?$'), '');
 }
