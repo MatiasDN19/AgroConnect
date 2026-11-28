@@ -902,3 +902,129 @@ test('el telefono del productor viene solo en las solicitudes aceptadas y no en 
         ->missing('solicitudes.data.2.productor.telefono')
     );
 });
+
+/*
+|--------------------------------------------------------------------------
+| Tests de cancelación de solicitud de compra por el comprador (KAN-303)
+|--------------------------------------------------------------------------
+*/
+
+test('un invitado no autenticado no puede cancelar una solicitud de compra', function () {
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $comprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $publicacion = Publicacion::factory()->create(['usuario_id' => $productor->id]);
+    $solicitud = crearSolicitud($comprador, $publicacion, SolicitudCompra::ESTADO_PENDIENTE);
+
+    $response = $this->patch(route('solicitudes-compra.cancelar', $solicitud));
+
+    $response->assertRedirect(route('login'));
+    expect($solicitud->fresh()->estado)->toBe(SolicitudCompra::ESTADO_PENDIENTE);
+});
+
+test('un comprador puede cancelar su propia solicitud de compra en estado pendiente', function () {
+    Mail::fake();
+
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $comprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $publicacion = Publicacion::factory()->create([
+        'usuario_id' => $productor->id,
+        'stock' => 10,
+        'titulo' => 'Tomates perita',
+    ]);
+
+    $solicitud = crearSolicitud($comprador, $publicacion, SolicitudCompra::ESTADO_PENDIENTE, 3);
+
+    $response = $this->actingAs($comprador)
+        ->from(route('solicitudes-compra.enviadas'))
+        ->patch(route('solicitudes-compra.cancelar', $solicitud));
+
+    $response->assertRedirect(route('solicitudes-compra.enviadas'));
+    $response->assertSessionHas('success', 'Solicitud de compra cancelada exitosamente.');
+
+    // El estado pasa a cancelada
+    expect($solicitud->fresh()->estado)->toBe(SolicitudCompra::ESTADO_CANCELADA);
+
+    // El stock no se toca
+    expect($publicacion->fresh()->stock)->toBe(10);
+
+    // El productor recibe la alerta correspondiente
+    $this->assertDatabaseHas('alertas', [
+        'usuario_id' => $productor->id,
+        'publicacion_id' => $publicacion->id,
+        'tipo' => 'solicitud_compra_cancelada',
+        'mensaje' => "La solicitud de compra por 'Tomates perita' fue cancelada por el comprador.",
+        'leida' => false,
+    ]);
+
+    Mail::assertSent(NuevaAlertaMail::class, function ($mail) use ($productor) {
+        return $mail->hasTo($productor->email)
+            && $mail->alerta->tipo === 'solicitud_compra_cancelada';
+    });
+});
+
+test('un comprador no puede cancelar la solicitud de compra de otro usuario y recibe 403', function () {
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $comprador1 = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $comprador2 = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $publicacion = Publicacion::factory()->create(['usuario_id' => $productor->id]);
+    $solicitud = crearSolicitud($comprador1, $publicacion, SolicitudCompra::ESTADO_PENDIENTE);
+
+    $response = $this->actingAs($comprador2)
+        ->patch(route('solicitudes-compra.cancelar', $solicitud));
+
+    $response->assertForbidden();
+    expect($solicitud->fresh()->estado)->toBe(SolicitudCompra::ESTADO_PENDIENTE);
+});
+
+test('un comprador no puede cancelar una solicitud que ya fue aceptada', function () {
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $comprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $publicacion = Publicacion::factory()->create(['usuario_id' => $productor->id]);
+    $solicitud = crearSolicitud($comprador, $publicacion, SolicitudCompra::ESTADO_ACEPTADA);
+
+    $response = $this->actingAs($comprador)
+        ->patch(route('solicitudes-compra.cancelar', $solicitud));
+
+    $response->assertSessionHasErrors(['estado']);
+    expect($solicitud->fresh()->estado)->toBe(SolicitudCompra::ESTADO_ACEPTADA);
+});
+
+test('un comprador no puede cancelar una solicitud que ya fue rechazada', function () {
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $comprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $publicacion = Publicacion::factory()->create(['usuario_id' => $productor->id]);
+    $solicitud = crearSolicitud($comprador, $publicacion, SolicitudCompra::ESTADO_RECHAZADA);
+
+    $response = $this->actingAs($comprador)
+        ->patch(route('solicitudes-compra.cancelar', $solicitud));
+
+    $response->assertSessionHasErrors(['estado']);
+    expect($solicitud->fresh()->estado)->toBe(SolicitudCompra::ESTADO_RECHAZADA);
+});
+
+test('un comprador puede volver a solicitar compra despues de cancelar su solicitud previa', function () {
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $comprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $publicacion = Publicacion::factory()->create([
+        'usuario_id' => $productor->id,
+        'stock' => 10,
+    ]);
+
+    $solicitud = crearSolicitud($comprador, $publicacion, SolicitudCompra::ESTADO_CANCELADA);
+
+    $response = $this->actingAs($comprador)
+        ->post(route('solicitudes-compra.store', $publicacion), [
+            'cantidad' => 2,
+            'mensaje' => 'Vuelvo a solicitar pero con otra cantidad.',
+        ]);
+
+    $response->assertRedirect();
+    $response->assertSessionHas('success');
+
+    $this->assertDatabaseHas('solicitudes_compra', [
+        'usuario_id' => $comprador->id,
+        'publicacion_id' => $publicacion->id,
+        'cantidad' => 2,
+        'estado' => SolicitudCompra::ESTADO_PENDIENTE,
+    ]);
+});

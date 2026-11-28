@@ -13,6 +13,7 @@ use App\Services\PushNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -197,6 +198,39 @@ class SolicitudCompraController extends Controller
         }
 
         return back()->with('success', "Solicitud de compra {$accion} exitosamente.");
+    }
+
+    /**
+     * Cancelar una solicitud de compra pendiente realizada por el comprador (KAN-303).
+     */
+    public function cancelar(Request $request, SolicitudCompra $solicitud): RedirectResponse
+    {
+        Gate::authorize('cancelar', $solicitud);
+
+        if ($solicitud->estado !== SolicitudCompra::ESTADO_PENDIENTE) {
+            return back()->withErrors([
+                'estado' => 'Solo se pueden cancelar solicitudes en estado pendiente.',
+            ]);
+        }
+
+        $solicitud->update([
+            'estado' => SolicitudCompra::ESTADO_CANCELADA,
+        ]);
+
+        // Notificar al productor con una alerta 'solicitud_compra_cancelada' (KAN-303)
+        $productor = $solicitud->publicacion?->usuario;
+        $tituloPublicacion = $solicitud->publicacion?->titulo ?? 'la publicación';
+
+        if ($productor) {
+            $this->notificarUsuario(
+                $productor,
+                'solicitud_compra_cancelada',
+                "La solicitud de compra por '{$tituloPublicacion}' fue cancelada por el comprador.",
+                $solicitud->publicacion_id
+            );
+        }
+
+        return back()->with('success', 'Solicitud de compra cancelada exitosamente.');
     }
 
     /**
