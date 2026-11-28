@@ -4,22 +4,21 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ResolveSolicitudCompraRequest;
 use App\Http\Requests\StoreSolicitudCompraRequest;
-use App\Mail\NuevaAlertaMail;
-use App\Models\Alerta;
 use App\Models\Publicacion;
 use App\Models\SolicitudCompra;
-use App\Models\User;
-use App\Services\PushNotificationService;
+use App\Services\SolicitudCompraService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
 class SolicitudCompraController extends Controller
 {
+    public function __construct(
+        protected SolicitudCompraService $solicitudService
+    ) {}
+
     /**
      * Listar las solicitudes de compra recibidas sobre publicaciones del productor autenticado.
      */
@@ -105,24 +104,12 @@ class SolicitudCompraController extends Controller
      */
     public function store(StoreSolicitudCompraRequest $request, Publicacion $publicacion): RedirectResponse
     {
-        SolicitudCompra::create([
-            'usuario_id' => $request->user()->id,
-            'publicacion_id' => $publicacion->id,
-            'cantidad' => $request->validated('cantidad'),
-            'mensaje' => $request->validated('mensaje'),
-            'estado' => SolicitudCompra::ESTADO_PENDIENTE,
-        ]);
-
-        // Generar alerta para el productor dueño de la publicación (KAN-250)
-        $productor = $publicacion->usuario;
-        if ($productor) {
-            $this->notificarUsuario(
-                $productor,
-                'nueva_solicitud_compra',
-                "Recibiste una solicitud de compra por '{$publicacion->titulo}'.",
-                $publicacion->id
-            );
-        }
+        $this->solicitudService->crear(
+            $request->user(),
+            $publicacion,
+            (int) $request->validated('cantidad'),
+            $request->validated('mensaje')
+        );
 
         return back()->with('success', 'Solicitud de compra enviada exitosamente.');
     }
@@ -139,65 +126,15 @@ class SolicitudCompraController extends Controller
             ]);
         }
 
-        $nuevoEstado = $request->validated('estado');
+        $resultado = $this->solicitudService->resolver($solicitud, $request->validated('estado'));
 
-        if ($nuevoEstado === SolicitudCompra::ESTADO_ACEPTADA) {
-            $resultado = DB::transaction(function () use ($solicitud, $nuevoEstado) {
-                // Bloquear la fila de la publicación para control de concurrencia de stock
-                /** @var Publicacion|null $publicacion */
-                $publicacion = Publicacion::query()
-                    ->where('id', $solicitud->publicacion_id)
-                    ->lockForUpdate()
-                    ->first();
-
-                if (! $publicacion || $publicacion->stock < $solicitud->cantidad) {
-                    return false;
-                }
-
-                // Descontar stock usando el modelo para que dispare el PublicacionObserver (KAN-180)
-                $publicacion->stock -= $solicitud->cantidad;
-                $publicacion->save();
-
-                $solicitud->update([
-                    'estado' => $nuevoEstado,
-                ]);
-
-                return true;
-            });
-
-            if (! $resultado) {
-                $stockActual = $solicitud->publicacion?->stock ?? 0;
-
-                return back()->withErrors([
-                    'estado' => "No hay stock suficiente: quedan {$stockActual}.",
-                ]);
-            }
-        } else {
-            // Rechazar no modifica el stock
-            $solicitud->update([
-                'estado' => $nuevoEstado,
+        if (! $resultado['success']) {
+            return back()->withErrors([
+                'estado' => $resultado['mensaje'],
             ]);
         }
 
-        $accion = $solicitud->estado === SolicitudCompra::ESTADO_ACEPTADA ? 'aceptada' : 'rechazada';
-
-        // Generar alerta para el comprador que realizó la solicitud (KAN-250)
-        $comprador = $solicitud->usuario;
-        $tituloPublicacion = $solicitud->publicacion?->titulo ?? 'la publicación';
-        $tipoAlerta = $solicitud->estado === SolicitudCompra::ESTADO_ACEPTADA
-            ? 'solicitud_compra_aceptada'
-            : 'solicitud_compra_rechazada';
-
-        if ($comprador) {
-            $this->notificarUsuario(
-                $comprador,
-                $tipoAlerta,
-                "Tu solicitud por '{$tituloPublicacion}' fue {$accion}.",
-                $solicitud->publicacion_id
-            );
-        }
-
-        return back()->with('success', "Solicitud de compra {$accion} exitosamente.");
+        return back()->with('success', $resultado['mensaje']);
     }
 
     /**
@@ -213,43 +150,8 @@ class SolicitudCompraController extends Controller
             ]);
         }
 
-        $solicitud->update([
-            'estado' => SolicitudCompra::ESTADO_CANCELADA,
-        ]);
-
-        // Notificar al productor con una alerta 'solicitud_compra_cancelada' (KAN-303)
-        $productor = $solicitud->publicacion?->usuario;
-        $tituloPublicacion = $solicitud->publicacion?->titulo ?? 'la publicación';
-
-        if ($productor) {
-            $this->notificarUsuario(
-                $productor,
-                'solicitud_compra_cancelada',
-                "La solicitud de compra por '{$tituloPublicacion}' fue cancelada por el comprador.",
-                $solicitud->publicacion_id
-            );
-        }
+        $this->solicitudService->cancelar($solicitud);
 
         return back()->with('success', 'Solicitud de compra cancelada exitosamente.');
-    }
-
-    /**
-     * Notificar al usuario mediante alerta en el sistema, correo y notificación push.
-     */
-    private function notificarUsuario(User $usuario, string $tipo, string $mensaje, ?int $publicacionId = null): void
-    {
-        $alerta = Alerta::create([
-            'usuario_id' => $usuario->id,
-            'publicacion_id' => $publicacionId,
-            'tipo' => $tipo,
-            'mensaje' => $mensaje,
-            'leida' => false,
-        ]);
-
-        if ($usuario->notificar_por_mail ?? true) {
-            Mail::to($usuario)->send(new NuevaAlertaMail($alerta));
-        }
-
-        app(PushNotificationService::class)->sendPush($usuario, $alerta);
     }
 }
