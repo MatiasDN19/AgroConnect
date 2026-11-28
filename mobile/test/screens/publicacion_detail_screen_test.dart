@@ -44,11 +44,38 @@ Map<String, dynamic> _detalle({
   ],
 };
 
+/// Dos reseñas de ejemplo, de la más nueva a la más vieja (como la API).
+final _resenasDeEjemplo = [
+  {
+    'id': 2,
+    'puntuacion': 5,
+    'comentario': 'Llegaron frescos y bien envueltos.',
+    'compra_verificada': true,
+    'usuario': {'id': 8, 'name': 'Ana Ruiz'},
+    'created_at': '2026-11-20T15:30:00.000000Z',
+  },
+  {
+    'id': 1,
+    'puntuacion': 3,
+    'comentario': null,
+    'compra_verificada': false,
+    'usuario': {'id': 9, 'name': 'Luis Díaz'},
+    'created_at': '2026-11-12T12:00:00.000000Z',
+  },
+];
+
+/// Servicio con un servidor falso: [responder] contesta el detalle y
+/// [resenas] las reseñas (por defecto, las de ejemplo).
 PublicacionesService _servicio(
-  Future<http.Response> Function(http.Request) responder,
-) => PublicacionesService(
+  Future<http.Response> Function(http.Request) responder, {
+  Future<http.Response> Function(http.Request)? resenas,
+}) => PublicacionesService(
   api: ApiClient(
-    cliente: MockClient(responder),
+    cliente: MockClient(
+      (pedido) => pedido.url.path.endsWith('/resenas')
+          ? (resenas ?? (_) async => json({'data': _resenasDeEjemplo}))(pedido)
+          : responder(pedido),
+    ),
     tokens: TokensEnMemoria('1|abc'),
     baseUrl: 'http://api.test/api',
   ),
@@ -226,5 +253,88 @@ void main() {
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
     expect(find.text('Descripción'), findsOneWidget);
+  });
+
+  testWidgets('reseñas: promedio arriba y cada una con autor, fecha y texto', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    await tester.pumpWidget(
+      _pantalla(_servicio((_) async => json({'data': _detalle()}))),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Luis Díaz'), 200);
+
+    // Promedio de 5 y 3 = 4,0, de 2 reseñas.
+    expect(find.text('4,0 de 5 (2)'), findsOneWidget);
+    expect(find.text('Ana Ruiz'), findsOneWidget);
+    expect(find.text('20 de noviembre de 2026'), findsOneWidget);
+    expect(find.text('Llegaron frescos y bien envueltos.'), findsOneWidget);
+    expect(find.bySemanticsLabel('5,0 de 5 estrellas'), findsOneWidget);
+    expect(find.bySemanticsLabel('3,0 de 5 estrellas'), findsOneWidget);
+
+    // Las dos reseñas arrancan alineadas a la izquierda, aunque una tenga
+    // poco texto.
+    expect(
+      tester.getTopLeft(find.text('Luis Díaz')).dx -
+          tester.getTopRight(find.bySemanticsLabel('3,0 de 5 estrellas')).dx,
+      lessThan(20),
+    );
+    expect(
+      tester.getTopLeft(find.bySemanticsLabel('3,0 de 5 estrellas')).dx,
+      tester.getTopLeft(find.bySemanticsLabel('5,0 de 5 estrellas')).dx,
+    );
+  });
+
+  testWidgets('sin reseñas: lo dice, sin promedio', (tester) async {
+    comoCelular(tester);
+    await tester.pumpWidget(
+      _pantalla(
+        _servicio(
+          (_) async => json({'data': _detalle()}),
+          resenas: (_) async => json({'data': []}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Todavía no hay reseñas para esta publicación.'),
+      200,
+    );
+
+    expect(find.textContaining('de 5 ('), findsNothing);
+  });
+
+  testWidgets('si fallan las reseñas, solo esa sección avisa y reintenta', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    var intentos = 0;
+    await tester.pumpWidget(
+      _pantalla(
+        _servicio(
+          (_) async => json({'data': _detalle()}),
+          resenas: (_) async {
+            intentos++;
+            if (intentos == 1) throw http.ClientException('Connection refused');
+            return json({'data': _resenasDeEjemplo});
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // El resto del detalle se ve igual.
+    expect(find.text('Descripción'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Reintentar'), 200);
+    expect(
+      find.text('No pudimos conectarnos. Revisá tu conexión y probá de nuevo.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Ana Ruiz'), 200);
+    expect(intentos, 2);
   });
 }

@@ -350,7 +350,10 @@ void main() {
 
     expect(find.byType(PublicacionDetailScreen), findsOneWidget);
     expect(find.text('Zapallos de la chacra.'), findsOneWidget);
-    expect(s.pedidos.last.url.path, endsWith('/publicaciones/1'));
+    expect(
+      s.pedidos.map((p) => p.url.path),
+      contains(endsWith('/publicaciones/1')),
+    );
   });
 
   testWidgets('el total y la cantidad por categoría vienen de la API', (

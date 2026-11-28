@@ -1,5 +1,6 @@
 import '../models/categoria.dart';
 import '../models/publicacion.dart';
+import '../models/resena.dart';
 import 'api_client.dart';
 
 /// Lo que necesita el inicio del marketplace (KAN-233).
@@ -32,6 +33,17 @@ class PublicacionesService {
     final respuesta =
         await _api.get('/publicaciones/$id') as Map<String, dynamic>;
     return Publicacion.fromJson(respuesta['data'] as Map<String, dynamic>);
+  }
+
+  /// Las reseñas de una publicación, de la más nueva a la más vieja.
+  Future<List<Resena>> resenas(int publicacionId) async {
+    final respuesta = await _api.get(
+      '/publicaciones/$publicacionId/resenas',
+    ) as Map<String, dynamic>;
+    return [
+      for (final r in respuesta['data'] as List)
+        Resena.fromJson(r as Map<String, dynamic>),
+    ];
   }
 
   /// "Sugeridos para vos": según lo que le interesa a cada uno.
