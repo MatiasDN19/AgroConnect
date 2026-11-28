@@ -35,3 +35,26 @@ String textoDistancia(double km) {
   if (km < 10) return 'a ${km.toStringAsFixed(1).replaceAll('.', ',')} km';
   return 'a ${km.round()} km';
 }
+
+const _meses = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+/// "12 de noviembre de 2026", como la fecha de las reseñas en la web.
+String formatearFecha(DateTime fecha) =>
+    '${fecha.day} de ${_meses[fecha.month - 1]} de ${fecha.year}';
+
+/// 4.0 -> "4,0".
+String formatearPuntuacion(double puntuacion) =>
+    puntuacion.toStringAsFixed(1).replaceAll('.', ',');

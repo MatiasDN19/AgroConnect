@@ -10,15 +10,16 @@ import '../../utils/categorias.dart';
 import '../../utils/formato.dart';
 import '../../utils/whatsapp.dart';
 import '../../widgets/auth/partes_auth.dart';
+import '../../widgets/seccion_resenas.dart';
 import '../../widgets/whatsapp_button.dart';
 
 /// Detalle de una publicación (KAN-118): galería, precio, stock, descripción
 /// y el productor con su teléfono. Arranca mostrando lo que ya se sabía por
 /// la tarjeta del inicio y completa el resto cuando responde la API.
 ///
-/// Se suman en sus tarjetas: reseñas (KAN-127), WhatsApp (KAN-182),
-/// solicitar compra (KAN-120), favorito (KAN-191), denunciar (KAN-133),
-/// localidad y distancia (KAN-335) y cambiar el estado (KAN-107).
+/// Se suman en sus tarjetas: solicitar compra (KAN-120), favorito
+/// (KAN-191), denunciar (KAN-133), localidad y distancia (KAN-335) y cambiar
+/// el estado (KAN-107).
 class PublicacionDetailScreen extends StatefulWidget {
   const PublicacionDetailScreen({
     super.key,
@@ -190,6 +191,8 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
                       esDueno: widget.usuarioId == p.productor.id,
                     ),
                   ),
+                  const SizedBox(height: 24),
+                  SeccionResenas(publicacionId: widget.id, servicio: _servicio),
                 ],
               ],
             ),

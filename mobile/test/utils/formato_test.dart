@@ -18,6 +18,13 @@ void main() {
     expect(textoDistancia(34.2), 'a 34 km');
   });
 
+  test('fecha y puntuación como en la web', () {
+    expect(formatearFecha(DateTime(2026, 11, 12)), '12 de noviembre de 2026');
+    expect(formatearFecha(DateTime(2027, 1, 5)), '5 de enero de 2027');
+    expect(formatearPuntuacion(4), '4,0');
+    expect(formatearPuntuacion(3.5), '3,5');
+  });
+
   test('saludo según la hora', () {
     expect(saludo(DateTime(2026, 1, 1, 9)), 'Buenos días');
     expect(saludo(DateTime(2026, 1, 1, 15)), 'Buenas tardes');
