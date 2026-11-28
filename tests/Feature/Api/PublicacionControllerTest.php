@@ -323,3 +323,84 @@ test('las respuestas del listado y detalle de publicaciones via API incluyen soc
     $responseShowNoSocio->assertJsonPath('data.usuario.socio_validado', false);
     $responseShowNoSocio->assertJsonMissingPath('data.usuario.numero_socio');
 });
+
+test('ni el listado ni el detalle en la api exponen email ni coordenadas del productor pero incluyen localidad', function () {
+    $comprador = User::factory()->create([
+        'lat' => null,
+        'lng' => null,
+    ]);
+    Sanctum::actingAs($comprador);
+
+    $productor = User::factory()->create([
+        'rol' => User::ROL_PRODUCTOR,
+        'email' => 'privado@chacra.test',
+        'localidad' => 'Laguna Naineck',
+        'lat' => -25.2111,
+        'lng' => -58.1111,
+    ]);
+
+    $publicacion = Publicacion::factory()->create([
+        'usuario_id' => $productor->id,
+        'estado' => Publicacion::ESTADO_ACTIVA,
+    ]);
+
+    $responseIndex = $this->getJson('/api/publicaciones');
+    $responseIndex->assertOk();
+    $responseIndex->assertJsonPath('data.0.usuario.localidad', 'Laguna Naineck');
+    $responseIndex->assertJsonMissingPath('data.0.usuario.email');
+    $responseIndex->assertJsonMissingPath('data.0.usuario.lat');
+    $responseIndex->assertJsonMissingPath('data.0.usuario.lng');
+
+    $responseShow = $this->getJson("/api/publicaciones/{$publicacion->id}");
+    $responseShow->assertOk();
+    $responseShow->assertJsonPath('data.usuario.localidad', 'Laguna Naineck');
+    $responseShow->assertJsonMissingPath('data.usuario.email');
+    $responseShow->assertJsonMissingPath('data.usuario.lat');
+    $responseShow->assertJsonMissingPath('data.usuario.lng');
+    $responseShow->assertJsonMissingPath('data.distancia_km');
+});
+
+test('el detalle en la api incluye distancia_km solo cuando comprador y productor tienen ubicacion', function () {
+    $comprador = User::factory()->create([
+        'lat' => -25.2000,
+        'lng' => -58.1000,
+    ]);
+    Sanctum::actingAs($comprador);
+
+    $productorConUbicacion = User::factory()->create([
+        'rol' => User::ROL_PRODUCTOR,
+        'localidad' => 'Colonia Sarmiento',
+        'lat' => -25.2500,
+        'lng' => -58.1500,
+    ]);
+
+    $productorSinUbicacion = User::factory()->create([
+        'rol' => User::ROL_PRODUCTOR,
+        'localidad' => null,
+        'lat' => null,
+        'lng' => null,
+    ]);
+
+    $pubConUbicacion = Publicacion::factory()->create([
+        'usuario_id' => $productorConUbicacion->id,
+        'estado' => Publicacion::ESTADO_ACTIVA,
+    ]);
+
+    $pubSinUbicacion = Publicacion::factory()->create([
+        'usuario_id' => $productorSinUbicacion->id,
+        'estado' => Publicacion::ESTADO_ACTIVA,
+    ]);
+
+    $distanciaEsperada = $comprador->distanciaKmHasta($productorConUbicacion);
+
+    $responseCon = $this->getJson("/api/publicaciones/{$pubConUbicacion->id}");
+    $responseCon->assertOk();
+    $responseCon->assertJsonPath('data.distancia_km', $distanciaEsperada);
+    $responseCon->assertJsonPath('data.usuario.localidad', 'Colonia Sarmiento');
+    $responseCon->assertJsonMissingPath('data.usuario.lat');
+    $responseCon->assertJsonMissingPath('data.usuario.lng');
+
+    $responseSin = $this->getJson("/api/publicaciones/{$pubSinUbicacion->id}");
+    $responseSin->assertOk();
+    $responseSin->assertJsonMissingPath('data.distancia_km');
+});
