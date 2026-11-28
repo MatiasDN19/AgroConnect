@@ -34,4 +34,17 @@ class Resena extends Model
     {
         return $this->belongsTo(Publicacion::class, 'publicacion_id');
     }
+
+    /**
+     * Determina si la reseña corresponde a una compra verificada (KAN-304).
+     * Una reseña es verificada si el autor tiene una solicitud de compra aceptada en la misma publicación.
+     */
+    public function esCompraVerificada(): bool
+    {
+        return SolicitudCompra::query()
+            ->where('publicacion_id', $this->publicacion_id)
+            ->where('usuario_id', $this->usuario_id)
+            ->where('estado', SolicitudCompra::ESTADO_ACEPTADA)
+            ->exists();
+    }
 }

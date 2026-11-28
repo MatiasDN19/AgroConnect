@@ -8,6 +8,7 @@ use App\Http\Resources\ResenaResource;
 use App\Mail\NuevaAlertaMail;
 use App\Models\Alerta;
 use App\Models\Publicacion;
+use App\Models\SolicitudCompra;
 use App\Services\PushNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -20,10 +21,19 @@ class ResenaController extends Controller
      */
     public function index(Publicacion $publicacion): AnonymousResourceCollection
     {
+        $compradoresAceptados = $publicacion->solicitudesCompra()
+            ->where('estado', SolicitudCompra::ESTADO_ACEPTADA)
+            ->pluck('usuario_id')
+            ->flip()
+            ->all();
+
         $resenas = $publicacion->resenas()
             ->with('usuario:id,name')
             ->latest()
-            ->get();
+            ->get()
+            ->each(function ($resena) use ($compradoresAceptados) {
+                $resena->compra_verificada = isset($compradoresAceptados[$resena->usuario_id]);
+            });
 
         return ResenaResource::collection($resenas);
     }
