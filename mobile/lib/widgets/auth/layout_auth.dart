@@ -102,10 +102,16 @@ class _Encabezado extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        Text(
-          'AgroConnect',
-          style: Theme.of(context).textTheme.headlineMedium
-              ?.copyWith(color: Colors.white),
+        // Con letra grande o pantallas angostas, se achica con "…" en vez de
+        // desbordarse.
+        Flexible(
+          child: Text(
+            'AgroConnect',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.headlineMedium
+                ?.copyWith(color: Colors.white),
+          ),
         ),
       ],
     );

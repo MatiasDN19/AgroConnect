@@ -97,8 +97,11 @@ class CambiarPantalla extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    // Wrap y no Row: si no entra en una línea (letra grande, pantalla
+    // angosta), el botón baja a la siguiente en vez de desbordarse.
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(pregunta, style: const TextStyle(color: AppColors.texto2)),
         TextButton(

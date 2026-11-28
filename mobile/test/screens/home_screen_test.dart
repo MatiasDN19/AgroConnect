@@ -1,6 +1,7 @@
 import 'package:agroconnect/models/usuario.dart';
 import 'package:agroconnect/screens/auth/login_screen.dart';
 import 'package:agroconnect/screens/marketplace/home_screen.dart';
+import 'package:agroconnect/screens/publicaciones/publicacion_detail_screen.dart';
 import 'package:agroconnect/services/api_client.dart';
 import 'package:agroconnect/services/auth_service.dart';
 import 'package:agroconnect/services/publicaciones_service.dart';
@@ -56,6 +57,16 @@ Map<String, dynamic> _pub(int id, String titulo, int categoriaId) => {
           : json({
               'data': [_pub(7, 'Miel de monte', 2)],
             });
+    }
+    final detalle = RegExp(r'/publicaciones/(\d+)$').firstMatch(ruta);
+    if (detalle != null) {
+      return json({
+        'data': {
+          ..._pub(int.parse(detalle.group(1)!), 'Zapallo criollo', 1),
+          'descripcion': 'Zapallos de la chacra.',
+          'resenas': [],
+        },
+      });
     }
     if (ruta.endsWith('/publicaciones')) {
       if (listadoFalla) throw http.ClientException('Connection refused');
@@ -121,6 +132,7 @@ void main() {
   testWidgets('saludo, categorías, Plan Nutrir y catálogo del productor', (
     tester,
   ) async {
+    comoCelular(tester);
     final s = _servidor();
     await tester.pumpWidget(_inicio(_productor, s.api));
     await tester.pumpAndSettle();
@@ -150,6 +162,7 @@ void main() {
   testWidgets('el comprador no ve el Plan Nutrir y no se lo pide a la API', (
     tester,
   ) async {
+    comoCelular(tester);
     final s = _servidor();
     await tester.pumpWidget(_inicio(_comprador, s.api));
     await tester.pumpAndSettle();
@@ -165,6 +178,7 @@ void main() {
   testWidgets('si sugeridos falla (hoy da 500), la sección no aparece', (
     tester,
   ) async {
+    comoCelular(tester);
     final s = _servidor(sugeridasFallan: true);
     await tester.pumpWidget(_inicio(_comprador, s.api));
     await tester.pumpAndSettle();
@@ -180,6 +194,7 @@ void main() {
   testWidgets('tocar una categoría filtra el catálogo con la API', (
     tester,
   ) async {
+    comoCelular(tester);
     final s = _servidor();
     await tester.pumpWidget(_inicio(_comprador, s.api));
     await tester.pumpAndSettle();
@@ -200,6 +215,7 @@ void main() {
   testWidgets('el buscador filtra lo cargado y avisa si no hay nada', (
     tester,
   ) async {
+    comoCelular(tester);
     final s = _servidor();
     await tester.pumpWidget(_inicio(_comprador, s.api));
     await tester.pumpAndSettle();
@@ -227,6 +243,7 @@ void main() {
   testWidgets('sin conexión muestra el error y deja reintentar', (
     tester,
   ) async {
+    comoCelular(tester);
     final s = _servidor(listadoFalla: true);
     await tester.pumpWidget(_inicio(_comprador, s.api));
     await tester.pumpAndSettle();
@@ -245,6 +262,7 @@ void main() {
   testWidgets('cerrar sesión desde el menú de la cuenta vuelve al login', (
     tester,
   ) async {
+    comoCelular(tester);
     final s = _servidor();
     await tester.pumpWidget(_inicio(_productor, s.api));
     await tester.pumpAndSettle();
@@ -256,5 +274,27 @@ void main() {
 
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(s.pedidos.last.url.path, endsWith('/logout'));
+  });
+
+  testWidgets('tocar una publicación abre su detalle', (tester) async {
+    comoCelular(tester);
+    final s = _servidor();
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Zapallo criollo'),
+      300,
+      scrollable: _principal,
+    );
+    // Un poco más, para que la tarjeta quede entera en la pantalla.
+    await tester.drag(_principal, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zapallo criollo'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PublicacionDetailScreen), findsOneWidget);
+    expect(find.text('Zapallos de la chacra.'), findsOneWidget);
+    expect(s.pedidos.last.url.path, endsWith('/publicaciones/1'));
   });
 }

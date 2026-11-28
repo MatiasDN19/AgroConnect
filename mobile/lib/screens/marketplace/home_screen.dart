@@ -14,6 +14,7 @@ import '../../widgets/auth/partes_auth.dart';
 import '../../widgets/categoria_chip.dart';
 import '../../widgets/publicacion_card.dart';
 import '../auth/login_screen.dart';
+import '../publicaciones/publicacion_detail_screen.dart';
 
 /// Inicio del marketplace (KAN-233), equivalente al de la web (KAN-211):
 /// saludo según el rol, buscador, categorías, lo que pide el Plan Nutrir
@@ -114,6 +115,18 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _abrir(Publicacion publicacion) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PublicacionDetailScreen(
+          id: publicacion.id,
+          inicial: publicacion,
+          servicio: _servicio,
+        ),
+      ),
+    );
+  }
+
   Future<void> _cerrarSesion() async {
     await _auth.cerrarSesion();
     if (mounted) _irAlLogin();
@@ -170,7 +183,9 @@ class _HomeScreenState extends State<HomeScreen> {
               if (_demanda.isNotEmpty && !buscando && _categoriaId == null)
                 SliverToBoxAdapter(child: _PlanNutrir(demanda: _demanda)),
               if (_sugeridas.isNotEmpty && !buscando && _categoriaId == null)
-                SliverToBoxAdapter(child: _Sugeridos(sugeridas: _sugeridas)),
+                SliverToBoxAdapter(
+                  child: _Sugeridos(sugeridas: _sugeridas, alAbrir: _abrir),
+                ),
               SliverToBoxAdapter(
                 child: _TituloCatalogo(
                   titulo: categoria?.nombre ?? 'Todas las publicaciones',
@@ -248,7 +263,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 mainAxisExtent: PublicacionCard.alto(context, ancho),
               ),
               itemCount: catalogo.length,
-              itemBuilder: (_, i) => PublicacionCard(publicacion: catalogo[i]),
+              itemBuilder: (_, i) => PublicacionCard(
+                publicacion: catalogo[i],
+                alTocar: () => _abrir(catalogo[i]),
+              ),
             );
           },
         ),
@@ -554,9 +572,10 @@ class _PlanNutrir extends StatelessWidget {
 }
 
 class _Sugeridos extends StatelessWidget {
-  const _Sugeridos({required this.sugeridas});
+  const _Sugeridos({required this.sugeridas, required this.alAbrir});
 
   final List<Publicacion> sugeridas;
+  final ValueChanged<Publicacion> alAbrir;
 
   @override
   Widget build(BuildContext context) {
@@ -578,7 +597,10 @@ class _Sugeridos extends StatelessWidget {
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (_, i) => SizedBox(
               width: ancho,
-              child: PublicacionCard(publicacion: sugeridas[i]),
+              child: PublicacionCard(
+                publicacion: sugeridas[i],
+                alTocar: () => alAbrir(sugeridas[i]),
+              ),
             ),
           ),
         ),

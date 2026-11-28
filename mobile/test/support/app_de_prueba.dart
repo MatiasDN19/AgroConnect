@@ -4,6 +4,7 @@ import 'package:agroconnect/main.dart';
 import 'package:agroconnect/models/usuario.dart';
 import 'package:agroconnect/services/api_client.dart';
 import 'package:agroconnect/services/auth_service.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,3 +36,11 @@ Widget pantallaApp(Usuario usuario) =>
 
 /// La app con el tema real arrancando en [pantalla].
 Widget app(Widget pantalla) => AgroConnectApp(home: pantalla);
+
+/// Pantalla del tamaño de un celular (como el Samsung A53: 1080×2400 a 3x =
+/// 360×800), en vez de la de 800×600 que usan los tests por defecto.
+void comoCelular(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+}

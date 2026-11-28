@@ -14,8 +14,7 @@ class PublicacionCard extends StatelessWidget {
 
   final Publicacion publicacion;
 
-  /// El detalle de la publicación es KAN-118: mientras no exista, la tarjeta
-  /// no se puede tocar.
+  /// Abre el detalle de la publicación (KAN-118).
   final VoidCallback? alTocar;
 
   /// Alto de la tarjeta para un ancho dado, para las grillas y filas (que
