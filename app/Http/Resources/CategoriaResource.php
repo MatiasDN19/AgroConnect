@@ -18,6 +18,7 @@ class CategoriaResource extends JsonResource
             'id' => $this->id,
             'nombre' => $this->nombre,
             'descripcion' => $this->descripcion,
+            'publicaciones_count' => $this->whenCounted('publicaciones'),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

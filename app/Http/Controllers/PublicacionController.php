@@ -8,20 +8,20 @@ use App\Http\Requests\UpdatePublicacionRequest;
 use App\Models\Categoria;
 use App\Models\Configuracion;
 use App\Models\Publicacion;
-use App\Models\PublicacionFoto;
 use App\Models\ReferenciaMensual;
 use App\Models\SolicitudCompra;
 use App\Models\User;
+use App\Services\PublicacionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
 class PublicacionController extends Controller
 {
+    public function __construct(private PublicacionService $publicacionService) {}
+
     /**
      * Display a listing of active publications.
      */
@@ -30,47 +30,12 @@ class PublicacionController extends Controller
         $hasUbicacion = $request->filled('lat') && $request->filled('lng');
         $q = $request->input('q');
 
-        $query = Publicacion::query()
-            ->where('publicaciones.estado', Publicacion::ESTADO_ACTIVA)
-            ->when($q, function ($query, $q) {
-                $query->where(function ($w) use ($q) {
-                    $w->where('publicaciones.titulo', 'like', "%{$q}%")
-                        ->orWhere('publicaciones.descripcion', 'like', "%{$q}%");
-                });
-            })
-            ->when($request->filled('categoria_id'), function ($query) use ($request) {
-                $query->where('publicaciones.categoria_id', $request->input('categoria_id'));
-            })
-            ->orderByDesc(
-                User::selectRaw('COALESCE(socio_validado, 0)')->whereColumn('users.id', 'publicaciones.usuario_id')
-            );
-
-        if ($hasUbicacion) {
-            $userLat = (float) $request->input('lat');
-            $userLng = (float) $request->input('lng');
-
-            // Join con users para ordenar por distancia usando la fórmula de Haversine
-            $cosFormula = "cos(radians({$userLat})) * cos(radians(users.lat)) * cos(radians(users.lng) - radians({$userLng})) + sin(radians({$userLat})) * sin(radians(users.lat))";
-
-            // MySQL/MariaDB usan LEAST/GREATEST para clamping escalar; SQLite usa min/max con 2 argumentos
-            $clamped = match (DB::connection()->getDriverName()) {
-                'mysql', 'mariadb' => "LEAST(1.0, GREATEST(-1.0, {$cosFormula}))",
-                default => "min(1.0, max(-1.0, {$cosFormula}))",
-            };
-
-            $haversine = "(6371 * acos({$clamped}))";
-
-            $query->join('users', 'publicaciones.usuario_id', '=', 'users.id')
-                ->select('publicaciones.*')
-                ->selectRaw("{$haversine} as distancia")
-                ->orderByRaw('CASE WHEN users.lat IS NOT NULL AND users.lng IS NOT NULL THEN 0 ELSE 1 END')
-                ->orderByRaw("{$haversine} ASC")
-                ->orderBy('publicaciones.created_at', 'desc');
-        } else {
-            $query->latest('publicaciones.created_at');
-        }
-
-        $publicaciones = $query
+        $publicaciones = $this->publicacionService->consultaMarketplace(
+            q: $q ? (string) $q : null,
+            categoriaId: $request->input('categoria_id'),
+            lat: $hasUbicacion ? (float) $request->input('lat') : null,
+            lng: $hasUbicacion ? (float) $request->input('lng') : null,
+        )
             ->with([
                 'categoria:id,nombre',
                 'usuario:id,name,socio_validado',
@@ -80,11 +45,8 @@ class PublicacionController extends Controller
             ->paginate(12)
             ->withQueryString();
 
-        $categorias = Categoria::withCount([
-            'publicaciones' => fn ($q) => $q->where('estado', Publicacion::ESTADO_ACTIVA),
-        ])
-            ->orderBy('nombre')
-            ->get(['id', 'nombre']);
+        $categorias = $this->publicacionService->categoriasConConteo()
+            ->map(fn (Categoria $c) => $c->only(['id', 'nombre', 'publicaciones_count']));
 
         $user = $request->user();
         $demandaPlanNutrir = null;
@@ -202,14 +164,7 @@ class PublicacionController extends Controller
         ]);
 
         if (! empty($fotos)) {
-            $orden = 0;
-            foreach ($fotos as $archivo) {
-                $ruta = $archivo->store("publicaciones/{$publicacion->id}", 'public');
-                $publicacion->fotos()->create([
-                    'ruta' => $ruta,
-                    'orden' => $orden++,
-                ]);
-            }
+            $this->publicacionService->guardarFotos($publicacion, is_array($fotos) ? $fotos : []);
         }
 
         return redirect()->route('publicaciones.show', $publicacion)
@@ -317,30 +272,17 @@ class PublicacionController extends Controller
         $validated = $request->validated();
         $fotos = $request->file('fotos', []);
         $fotosEliminar = $request->input('fotos_eliminar', []);
-        unset($validated['fotos'], $validated['fotos_eliminar']);
+        $fotosOrden = $request->input('fotos_orden');
+        unset($validated['fotos'], $validated['fotos_eliminar'], $validated['fotos_orden']);
 
         $publicacion->update($validated);
 
-        // Eliminar fotos seleccionadas
-        if (! empty($fotosEliminar)) {
-            $publicacion->fotos()->whereIn('id', $fotosEliminar)->get()->each(function (PublicacionFoto $foto) {
-                $foto->delete();
-            });
-        }
-
-        // Agregar nuevas fotos
-        if (! empty($fotos)) {
-            $ultimoOrden = (int) $publicacion->fotos()->max('orden');
-            $orden = $ultimoOrden ? $ultimoOrden + 1 : 0;
-
-            foreach ($fotos as $archivo) {
-                $ruta = $archivo->store("publicaciones/{$publicacion->id}", 'public');
-                $publicacion->fotos()->create([
-                    'ruta' => $ruta,
-                    'orden' => $orden++,
-                ]);
-            }
-        }
+        $this->publicacionService->actualizarFotos(
+            $publicacion,
+            is_array($fotos) ? $fotos : [],
+            is_array($fotosEliminar) ? $fotosEliminar : [],
+            is_array($fotosOrden) ? $fotosOrden : null,
+        );
 
         return redirect()->route('publicaciones.show', $publicacion)
             ->with('success', 'Publicación actualizada exitosamente.');

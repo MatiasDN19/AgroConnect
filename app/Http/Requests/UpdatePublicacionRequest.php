@@ -40,6 +40,8 @@ class UpdatePublicacionRequest extends FormRequest
             'fotos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:'.Configuracion::limitesFotos()['tamano_max_kb']],
             'fotos_eliminar' => ['nullable', 'array'],
             'fotos_eliminar.*' => ['integer', 'exists:publicacion_fotos,id'],
+            'fotos_orden' => ['nullable', 'array'],
+            'fotos_orden.*' => ['integer', 'exists:publicacion_fotos,id'],
             'estado' => ['sometimes', 'required', Rule::in([
                 Publicacion::ESTADO_ACTIVA,
                 Publicacion::ESTADO_PAUSADA,
@@ -79,7 +81,10 @@ class UpdatePublicacionRequest extends FormRequest
             }
 
             $fotosActuales = $publicacion->fotos()->count();
-            $fotosAEliminar = count($this->input('fotos_eliminar', []));
+            $idsEliminar = $this->input('fotos_eliminar', []);
+            $fotosAEliminar = is_array($idsEliminar) && ! empty($idsEliminar)
+                ? $publicacion->fotos()->whereIn('id', $idsEliminar)->count()
+                : 0;
             $fotosNuevas = count($this->file('fotos', []));
 
             $totalFinal = ($fotosActuales - $fotosAEliminar) + $fotosNuevas;
