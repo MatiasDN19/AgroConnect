@@ -203,7 +203,7 @@ export default function SolicitarCompra({
                         />
                         <textarea
                             id="mensaje"
-                            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                            className="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-sky-600 focus:ring-sky-600"
                             rows={4}
                             value={data.mensaje}
                             onChange={(e) => setData('mensaje', e.target.value)}
@@ -264,10 +264,10 @@ function SelectorCantidad({
     };
 
     const claseBoton =
-        'flex h-10 w-10 items-center justify-center text-gray-600 transition-colors hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 active:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-40';
+        'flex h-10 w-10 items-center justify-center text-gray-600 transition-colors hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-600 active:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-40';
 
     return (
-        <div className="inline-flex items-center overflow-hidden rounded-md border border-gray-300 bg-white shadow-sm">
+        <div className="inline-flex items-center overflow-hidden rounded-md border border-slate-300 bg-white shadow-sm">
             <button
                 type="button"
                 onClick={() => fijar(valor - 1)}
@@ -292,7 +292,7 @@ function SelectorCantidad({
                     }
                 }}
                 onBlur={() => fijar(parseInt(texto, 10) || 1)}
-                className="h-10 w-16 border-0 border-x border-gray-300 text-center [appearance:textfield] focus:ring-2 focus:ring-inset focus:ring-indigo-500 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                className="h-10 w-16 border-0 border-x border-slate-300 text-center [appearance:textfield] focus:ring-2 focus:ring-inset focus:ring-sky-600 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
             <span className="px-3 text-sm text-gray-600">{unidad}</span>
             <button
@@ -300,7 +300,7 @@ function SelectorCantidad({
                 onClick={() => fijar(valor + 1)}
                 disabled={valor >= maximo}
                 aria-label="Sumar uno"
-                className={`${claseBoton} border-l border-gray-300`}
+                className={`${claseBoton} border-l border-slate-300`}
             >
                 <Plus className="h-4 w-4" aria-hidden="true" />
             </button>

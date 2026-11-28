@@ -23,7 +23,7 @@ const MAX_DESCRIPCION = 2000;
 
 // Mismas clases que TextInput, para el <textarea>.
 const CLASES_CAMPO =
-    'mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500';
+    'mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-red-500 focus:ring-red-500';
 
 // Lo que manda PublicacionController::show() en `mi_denuncia`.
 export type MiDenuncia = { estado: EstadoDenuncia; created_at: string };
