@@ -8,7 +8,9 @@ import '../../services/publicaciones_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/categorias.dart';
 import '../../utils/formato.dart';
+import '../../utils/whatsapp.dart';
 import '../../widgets/auth/partes_auth.dart';
+import '../../widgets/whatsapp_button.dart';
 
 /// Detalle de una publicación (KAN-118): galería, precio, stock, descripción
 /// y el productor con su teléfono. Arranca mostrando lo que ya se sabía por
@@ -23,6 +25,7 @@ class PublicacionDetailScreen extends StatefulWidget {
     required this.id,
     this.inicial,
     this.servicio,
+    this.usuarioId,
   });
 
   final int id;
@@ -30,6 +33,10 @@ class PublicacionDetailScreen extends StatefulWidget {
   /// Lo que ya mostraba la tarjeta, para no arrancar con la pantalla vacía.
   final Publicacion? inicial;
   final PublicacionesService? servicio;
+
+  /// Quién está mirando: si es el dueño, ve su teléfono sin botones de
+  /// contacto (no tiene sentido escribirse a uno mismo).
+  final int? usuarioId;
 
   @override
   State<PublicacionDetailScreen> createState() =>
@@ -178,7 +185,10 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
                   const SizedBox(height: 20),
                   _Seccion(
                     titulo: 'Productor',
-                    child: _Productor(productor: p.productor),
+                    child: _Productor(
+                      publicacion: p,
+                      esDueno: widget.usuarioId == p.productor.id,
+                    ),
                   ),
                 ],
               ],
@@ -476,9 +486,12 @@ class _Seccion extends StatelessWidget {
 }
 
 class _Productor extends StatelessWidget {
-  const _Productor({required this.productor});
+  const _Productor({required this.publicacion, required this.esDueno});
 
-  final Productor productor;
+  final Publicacion publicacion;
+  final bool esDueno;
+
+  Productor get productor => publicacion.productor;
 
   Future<void> _llamar(BuildContext context, String telefono) async {
     final numero = telefono.replaceAll(RegExp(r'[^\d+]'), '');
@@ -493,6 +506,54 @@ class _Productor extends StatelessWidget {
         const SnackBar(content: Text('No pudimos abrir el teléfono.')),
       );
     }
+  }
+
+  /// Un solo camino de contacto, sin repetir el número (como la web, KAN-271):
+  /// - sin teléfono cargado: se avisa;
+  /// - el dueño: su número, sin botones;
+  /// - celular que sirve para WhatsApp: el botón de WhatsApp (KAN-182);
+  /// - fijo o mal cargado: "Llamar al …".
+  Widget _contacto(BuildContext context, String? telefono) {
+    const estilo = TextStyle(color: AppColors.texto2);
+    if (telefono == null) {
+      return const Text('No cargó un teléfono de contacto.', style: estilo);
+    }
+    if (esDueno) {
+      return Text.rich(
+        TextSpan(
+          text: 'Tu teléfono de contacto: ',
+          style: estilo,
+          children: [
+            TextSpan(
+              text: telefono,
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: AppColors.tinta,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (numeroWhatsapp(telefono) != null) {
+      return WhatsappButton(
+        telefono: telefono,
+        mensaje:
+            '¡Hola ${productor.nombre}! Vi tu publicación '
+            '"${publicacion.titulo}" en AgroConnect y quería hacerte una '
+            'consulta.',
+      );
+    }
+    return OutlinedButton.icon(
+      onPressed: () => _llamar(context, telefono),
+      icon: const Icon(LucideIcons.phone, size: 18),
+      label: Text('Llamar al $telefono'),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(46),
+        foregroundColor: AppColors.tinta,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
   }
 
   @override
@@ -544,21 +605,8 @@ class _Productor extends StatelessWidget {
                 ),
               ],
             ),
-            if (telefono != null) ...[
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () => _llamar(context, telefono),
-                icon: const Icon(LucideIcons.phone, size: 18),
-                label: Text('Llamar al $telefono'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(46),
-                  foregroundColor: AppColors.tinta,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ],
+            const SizedBox(height: 12),
+            _contacto(context, telefono),
           ],
         ),
       ),

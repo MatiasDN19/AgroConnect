@@ -54,8 +54,36 @@ PublicacionesService _servicio(
   ),
 );
 
-Widget _pantalla(PublicacionesService servicio, {Publicacion? inicial}) =>
-    app(PublicacionDetailScreen(id: 4, inicial: inicial, servicio: servicio));
+Widget _pantalla(
+  PublicacionesService servicio, {
+  Publicacion? inicial,
+  int? usuarioId,
+}) => app(
+  PublicacionDetailScreen(
+    id: 4,
+    inicial: inicial,
+    servicio: servicio,
+    usuarioId: usuarioId,
+  ),
+);
+
+/// Abre el detalle de una publicación cuyo productor tiene [telefono] y baja
+/// hasta la tarjeta del productor.
+Future<void> _abrirConTelefono(
+  WidgetTester tester,
+  String? telefono, {
+  int? usuarioId,
+}) async {
+  comoCelular(tester);
+  await tester.pumpWidget(
+    _pantalla(
+      _servicio((_) async => json({'data': _detalle(telefono: telefono)})),
+      usuarioId: usuarioId,
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.scrollUntilVisible(find.text('Matías Núñez'), 200);
+}
 
 void main() {
   testWidgets('arranca con lo de la tarjeta y después completa el resto', (
@@ -87,33 +115,50 @@ void main() {
     expect(find.text('Lácteos'), findsOneWidget);
   });
 
-  testWidgets('el productor: nombre, socio y botón para llamar; sin email', (
+  testWidgets('celular: botón de WhatsApp (y no el de llamar); sin email', (
     tester,
   ) async {
-    comoCelular(tester);
-    await tester.pumpWidget(
-      _pantalla(_servicio((_) async => json({'data': _detalle()}))),
-    );
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Matías Núñez'), 200);
+    await _abrirConTelefono(tester, '+543704202022');
 
     expect(find.text('Socio del Consorcio de Laguna Naineck'), findsOneWidget);
-    expect(find.text('Llamar al +543704202022'), findsOneWidget);
+    expect(find.text('Escribir por WhatsApp'), findsOneWidget);
+    // Un solo camino de contacto, sin repetir el número.
+    expect(find.textContaining('Llamar'), findsNothing);
     // La API manda el email del productor, pero la app no lo muestra.
     expect(find.textContaining('privado@ejemplo.com'), findsNothing);
   });
 
-  testWidgets('sin teléfono no hay botón de llamar', (tester) async {
-    comoCelular(tester);
-    await tester.pumpWidget(
-      _pantalla(
-        _servicio((_) async => json({'data': _detalle(telefono: '  ')})),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Matías Núñez'), 200);
+  testWidgets('fijo o mal cargado: "Llamar al…" en vez de WhatsApp', (
+    tester,
+  ) async {
+    await _abrirConTelefono(tester, '4251234');
 
+    expect(find.text('Llamar al 4251234'), findsOneWidget);
+    expect(find.text('Escribir por WhatsApp'), findsNothing);
+  });
+
+  testWidgets('sin teléfono: lo avisa, sin botones', (tester) async {
+    await _abrirConTelefono(tester, '  ');
+
+    expect(find.text('No cargó un teléfono de contacto.'), findsOneWidget);
     expect(find.textContaining('Llamar'), findsNothing);
+    expect(find.text('Escribir por WhatsApp'), findsNothing);
+  });
+
+  testWidgets('el dueño ve su teléfono, sin botones de contacto', (
+    tester,
+  ) async {
+    // El productor de la publicación es el usuario 3.
+    await _abrirConTelefono(tester, '+543704202022', usuarioId: 3);
+
+    expect(
+      find.textContaining(
+        'Tu teléfono de contacto: +543704202022',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Escribir por WhatsApp'), findsNothing);
   });
 
   testWidgets('varias fotos: contador que cambia al deslizar', (tester) async {

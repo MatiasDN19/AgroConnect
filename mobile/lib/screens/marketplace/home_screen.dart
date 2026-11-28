@@ -231,6 +231,7 @@ class _HomeScreenState extends State<HomeScreen> {
           id: publicacion.id,
           inicial: publicacion,
           servicio: _servicio,
+          usuarioId: _usuario?.id,
         ),
       ),
     );
