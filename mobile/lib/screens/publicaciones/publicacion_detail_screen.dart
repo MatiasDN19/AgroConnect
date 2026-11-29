@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/publicacion.dart';
 import '../../services/api_exception.dart';
+import '../../services/auth_service.dart';
 import '../../services/publicaciones_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/categorias.dart';
@@ -29,6 +30,8 @@ class PublicacionDetailScreen extends StatefulWidget {
     this.inicial,
     this.servicio,
     this.usuarioId,
+    this.emailVerificado = true,
+    this.auth,
     this.alCambiarFavorito,
   });
 
@@ -41,6 +44,11 @@ class PublicacionDetailScreen extends StatefulWidget {
   /// Quién está mirando: si es el dueño, ve su teléfono sin botones de
   /// contacto (no tiene sentido escribirse a uno mismo).
   final int? usuarioId;
+
+  /// Si quien mira ya verificó su email: si no, en vez de "Dejar una
+  /// reseña" se le avisa (KAN-122).
+  final bool emailVerificado;
+  final AuthService? auth;
 
   /// Avisa cuando se guardó o sacó de favoritos, ya confirmado por el
   /// servidor (así "Mis favoritos" sabe que tiene que actualizarse).
@@ -253,7 +261,16 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  SeccionResenas(publicacionId: widget.id, servicio: _servicio),
+                  SeccionResenas(
+                    publicacionId: widget.id,
+                    servicio: _servicio,
+                    usuarioId: widget.usuarioId,
+                    esDueno: widget.usuarioId == p.productor.id,
+                    emailVerificado: widget.emailVerificado,
+                    auth: widget.auth,
+                    // Para que el promedio de arriba sume la reseña nueva.
+                    alPublicar: _cargar,
+                  ),
                 ],
               ],
             ),

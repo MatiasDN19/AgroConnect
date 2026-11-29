@@ -29,9 +29,16 @@ class CuentaInhabilitada extends ApiException {
   const CuentaInhabilitada(super.mensaje);
 }
 
-/// 403: autenticado, pero sin permiso para esto (ej. cuenta sin verificar).
+/// 403: autenticado, pero sin permiso para esto.
 class SinPermiso extends ApiException {
   const SinPermiso(super.mensaje);
+}
+
+/// 409 con `code: email_no_verificado`: la acción pide el email verificado
+/// (middleware `verified`, ej. dejar una reseña o solicitar una compra).
+class EmailSinVerificar extends ApiException {
+  const EmailSinVerificar()
+    : super('Para hacer esto tenés que verificar tu email.');
 }
 
 /// 404: lo pedido no existe o ya no está disponible.

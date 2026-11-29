@@ -17,6 +17,7 @@ class Usuario {
     required this.email,
     required this.rol,
     this.telefono,
+    this.emailVerificado = true,
   });
 
   factory Usuario.fromJson(Map<String, dynamic> json) => Usuario(
@@ -25,6 +26,11 @@ class Usuario {
     email: json['email'] as String,
     rol: json['rol'] as String,
     telefono: json['telefono'] as String?,
+    // Si la respuesta no lo trae, no se sabe: se lo da por verificado y, si
+    // no lo está, la API lo avisa igual (409) al intentar la acción.
+    emailVerificado:
+        !json.containsKey('email_verified_at') ||
+        json['email_verified_at'] != null,
   );
 
   final int id;
@@ -32,6 +38,10 @@ class Usuario {
   final String email;
   final String rol;
   final String? telefono;
+
+  /// Si ya tocó el link del mail de verificación. Sin verificar, la API no
+  /// deja reseñar, solicitar compras ni denunciar.
+  final bool emailVerificado;
 
   bool get esProductor => rol == Roles.productor;
   bool get esComprador => rol == Roles.comprador;

@@ -50,6 +50,17 @@ class AuthService {
     return Usuario.fromJson(datos);
   }
 
+  /// Vuelve a mandar el mail con el link de verificación. Devuelve el aviso
+  /// del servidor ("Se envió un nuevo enlace…"). Se puede pedir una vez por
+  /// minuto: si no, DemasiadosIntentos.
+  Future<String> reenviarVerificacion() async {
+    final respuesta = await _api.post('/email/reenviar-verificacion');
+    return switch (respuesta) {
+      {'message': final String mensaje} => mensaje,
+      _ => 'Te mandamos de nuevo el mail de verificación.',
+    };
+  }
+
   /// Revoca el token en el servidor y lo borra del celular. Si no hay
   /// conexión, igual se borra: la sesión se cierra en este celu.
   Future<void> cerrarSesion() async {

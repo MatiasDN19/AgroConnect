@@ -123,6 +123,18 @@ void main() {
     );
   });
 
+  test('409 con code email_no_verificado: EmailSinVerificar', () async {
+    final api = clienteQueResponde(409, {
+      'message': 'Tu correo electrónico no está verificado.',
+      'code': 'email_no_verificado',
+    });
+
+    await expectLater(
+      api.post('/publicaciones/4/resenas'),
+      throwsA(isA<EmailSinVerificar>()),
+    );
+  });
+
   test('404: NoEncontrado', () async {
     final api = clienteQueResponde(404, {'message': 'No encontrado.'});
 

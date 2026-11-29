@@ -46,6 +46,24 @@ class PublicacionesService {
     ];
   }
 
+  /// Deja una reseña (KAN-122). Si ya reseñó o es su propia publicación, la
+  /// API responde ErrorValidacion con el motivo en `publicacion`; sin el
+  /// email verificado, EmailSinVerificar.
+  Future<Resena> crearResena(
+    int publicacionId, {
+    required int puntuacion,
+    String comentario = '',
+  }) async {
+    final respuesta = await _api.post(
+      '/publicaciones/$publicacionId/resenas',
+      datos: {
+        'puntuacion': puntuacion,
+        if (comentario.trim().isNotEmpty) 'comentario': comentario.trim(),
+      },
+    ) as Map<String, dynamic>;
+    return Resena.fromJson(respuesta['data'] as Map<String, dynamic>);
+  }
+
   /// "Mis favoritos" de quien entró (KAN-191), de a 12, de la publicación más
   /// nueva a la más vieja. Vienen todas, aunque estén pausadas o vendidas.
   Future<PaginaPublicaciones> favoritos({int pagina = 1}) async {

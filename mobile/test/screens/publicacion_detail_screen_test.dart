@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert' show jsonDecode;
 
 import 'package:agroconnect/models/publicacion.dart';
 import 'package:agroconnect/screens/publicaciones/publicacion_detail_screen.dart';
 import 'package:agroconnect/services/api_client.dart';
 import 'package:agroconnect/services/publicaciones_service.dart';
+import 'package:agroconnect/services/auth_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -434,6 +436,266 @@ void main() {
       respuesta.complete(json({'data': _detalle(esFavorito: false)}));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Guardar en favoritos'), findsOneWidget);
+    });
+  });
+
+  group('dejar una reseña (KAN-122)', () {
+    /// Abre el detalle con un servidor que guarda reseñas de verdad (las
+    /// suma a la lista). [alPublicar] reemplaza la respuesta del POST (para
+    /// probar errores) y [alPedirUsuario] la de `GET /user`.
+    Future<List<http.Request>> abrir(
+      WidgetTester tester, {
+      int? usuarioId = 5,
+      bool emailVerificado = true,
+      http.Response Function()? alPublicar,
+      http.Response Function()? alPedirUsuario,
+    }) async {
+      comoCelular(tester);
+      final pedidos = <http.Request>[];
+      final resenas = [..._resenasDeEjemplo];
+      Future<http.Response> responder(http.Request pedido) async {
+        pedidos.add(pedido);
+        final ruta = pedido.url.path;
+        if (ruta.endsWith('/resenas') && pedido.method == 'POST') {
+          if (alPublicar != null) return alPublicar();
+          final cuerpo = jsonDecode(pedido.body) as Map<String, dynamic>;
+          final nueva = {
+            'id': 9,
+            'usuario_id': usuarioId,
+            'puntuacion': cuerpo['puntuacion'],
+            'comentario': cuerpo['comentario'],
+            'compra_verificada': false,
+            'usuario': {'id': usuarioId, 'name': 'Carlos Gómez'},
+            'created_at': '2026-11-28T15:00:00.000000Z',
+          };
+          resenas.insert(0, nueva);
+          return json({'data': nueva}, 201);
+        }
+        if (ruta.endsWith('/resenas')) return json({'data': resenas});
+        if (ruta.endsWith('/email/reenviar-verificacion')) {
+          return json({
+            'message': 'Se envió un nuevo enlace de verificación a tu correo.',
+          });
+        }
+        if (ruta.endsWith('/user')) {
+          return alPedirUsuario?.call() ??
+              json({
+                'id': usuarioId,
+                'name': 'Carlos Gómez',
+                'email': 'carlos@ejemplo.com',
+                'rol': 'comprador',
+                'email_verified_at': null,
+              });
+        }
+        return json({'data': _detalle()});
+      }
+
+      final api = ApiClient(
+        cliente: MockClient(responder),
+        tokens: TokensEnMemoria('1|abc'),
+        baseUrl: 'http://api.test/api',
+      );
+      await tester.pumpWidget(
+        app(
+          PublicacionDetailScreen(
+            id: 4,
+            usuarioId: usuarioId,
+            emailVerificado: emailVerificado,
+            servicio: PublicacionesService(api: api),
+            auth: AuthService(api: api),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Luis Díaz'), 200);
+      await tester.pumpAndSettle();
+      return pedidos;
+    }
+
+    Future<void> abrirHoja(WidgetTester tester) async {
+      await tester.scrollUntilVisible(find.text('Dejar una reseña'), 200);
+      await tester.tap(find.text('Dejar una reseña'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('elige estrellas, comenta y la reseña aparece arriba', (
+      tester,
+    ) async {
+      final pedidos = await abrir(tester);
+      await abrirHoja(tester);
+
+      expect(find.text('Dejá tu reseña'), findsOneWidget);
+      // Sin estrellas no se manda.
+      await tester.tap(find.text('Publicar reseña'));
+      await tester.pumpAndSettle();
+      expect(find.text('Elegí de 1 a 5 estrellas.'), findsOneWidget);
+      expect(pedidos.where((p) => p.method == 'POST'), isEmpty);
+
+      await tester.tap(find.byTooltip('4 estrellas (Muy bueno)'));
+      await tester.pump();
+      expect(find.text('Muy bueno'), findsOneWidget);
+      expect(find.text('Elegí de 1 a 5 estrellas.'), findsNothing);
+      await tester.enterText(find.byType(TextField), '  Muy ricos.  ');
+      await tester.tap(find.text('Publicar reseña'));
+      await tester.pumpAndSettle();
+
+      final envio = pedidos.lastWhere((p) => p.method == 'POST');
+      expect(envio.url.path, endsWith('/publicaciones/4/resenas'));
+      expect(jsonDecode(envio.body), {
+        'puntuacion': 4,
+        'comentario': 'Muy ricos.',
+      });
+      expect(find.text('Dejá tu reseña'), findsNothing); // se cerró la hoja
+      expect(find.text('¡Gracias! Publicamos tu reseña.'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Muy ricos.'), 200);
+      expect(find.text('Carlos Gómez'), findsOneWidget);
+      expect(find.text('Dejar una reseña'), findsNothing);
+      expect(
+        find.textContaining('Ya dejaste tu reseña en esta publicación.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('el botón de publicar no queda debajo de la barra del celu', (
+      tester,
+    ) async {
+      // Barra de navegación de 48 de alto (144 px a 3x), como la del Samsung.
+      tester.view.padding = const FakeViewPadding(bottom: 144);
+      addTearDown(tester.view.resetPadding);
+      await abrir(tester);
+      await abrirHoja(tester);
+
+      final boton = tester.getRect(find.text('Publicar reseña'));
+      final alto =
+          tester.view.physicalSize.height / tester.view.devicePixelRatio;
+      expect(boton.bottom, lessThanOrEqualTo(alto - 48));
+    });
+
+    testWidgets('sin comentario no lo manda', (tester) async {
+      final pedidos = await abrir(tester);
+      await abrirHoja(tester);
+
+      await tester.tap(find.byTooltip('5 estrellas (Excelente)'));
+      await tester.tap(find.text('Publicar reseña'));
+      await tester.pumpAndSettle();
+
+      final envio = pedidos.lastWhere((p) => p.method == 'POST');
+      expect(jsonDecode(envio.body), {'puntuacion': 5});
+    });
+
+    testWidgets('si ya la reseñó, en vez del botón le agradece', (
+      tester,
+    ) async {
+      await abrir(tester, usuarioId: 8); // Ana Ruiz, la de 5 estrellas
+      expect(find.text('Dejar una reseña'), findsNothing);
+      expect(
+        find.textContaining('Ya dejaste tu reseña en esta publicación.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('el dueño no ve el botón ni el agradecimiento', (tester) async {
+      await abrir(tester, usuarioId: 3);
+      expect(find.text('Dejar una reseña'), findsNothing);
+      expect(find.textContaining('Ya dejaste tu reseña'), findsNothing);
+    });
+
+    testWidgets('el error de la API ("ya la reseñaste") queda en la hoja', (
+      tester,
+    ) async {
+      await abrir(
+        tester,
+        alPublicar: () => json({
+          'message': 'Ya dejaste una reseña en esta publicación.',
+          'errors': {
+            'publicacion': ['Ya dejaste una reseña en esta publicación.'],
+          },
+        }, 422),
+      );
+      await abrirHoja(tester);
+      await tester.tap(find.byTooltip('3 estrellas (Bueno)'));
+      await tester.tap(find.text('Publicar reseña'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dejá tu reseña'), findsOneWidget); // sigue abierta
+      expect(
+        find.text('Ya dejaste una reseña en esta publicación.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('sin el email verificado avisa y deja reenviar el mail', (
+      tester,
+    ) async {
+      final pedidos = await abrir(tester, emailVerificado: false);
+      await tester.scrollUntilVisible(find.text('Reenviar el email'), 200);
+
+      expect(find.text('Dejar una reseña'), findsNothing);
+      expect(
+        find.textContaining('tenés que verificar tu email'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Reenviar el email'));
+      await tester.pumpAndSettle();
+      expect(pedidos.last.url.path, endsWith('/email/reenviar-verificacion'));
+      expect(
+        find.text('Se envió un nuevo enlace de verificación a tu correo.'),
+        findsOneWidget,
+      );
+
+      // Todavía no tocó el link: sigue el aviso. (Primero se va el mensaje
+      // de abajo, que tapa el botón.)
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ya lo verifiqué'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Todavía no figura verificado'),
+        findsOneWidget,
+      );
+      expect(find.text('Dejar una reseña'), findsNothing);
+    });
+
+    testWidgets('"Ya lo verifiqué" con el email verificado muestra el botón', (
+      tester,
+    ) async {
+      await abrir(
+        tester,
+        emailVerificado: false,
+        alPedirUsuario: () => json({
+          'id': 5,
+          'name': 'Carlos Gómez',
+          'email': 'carlos@ejemplo.com',
+          'rol': 'comprador',
+          'email_verified_at': '2026-11-28T15:00:00.000000Z',
+        }),
+      );
+      await tester.scrollUntilVisible(find.text('Ya lo verifiqué'), 200);
+      await tester.tap(find.text('Ya lo verifiqué'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('¡Listo! Ya podés dejar tu reseña.'), findsOneWidget);
+      expect(find.text('Dejar una reseña'), findsOneWidget);
+    });
+
+    testWidgets('si la API pide verificar (409), cierra la hoja y avisa', (
+      tester,
+    ) async {
+      await abrir(
+        tester,
+        alPublicar: () => json({
+          'message': 'Tu correo electrónico no está verificado.',
+          'code': 'email_no_verificado',
+        }, 409),
+      );
+      await abrirHoja(tester);
+      await tester.tap(find.byTooltip('2 estrellas (Regular)'));
+      await tester.tap(find.text('Publicar reseña'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dejá tu reseña'), findsNothing);
+      expect(find.text('Reenviar el email'), findsOneWidget);
     });
   });
 }
