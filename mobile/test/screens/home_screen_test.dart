@@ -1,5 +1,6 @@
 import 'package:agroconnect/models/usuario.dart';
 import 'package:agroconnect/screens/auth/login_screen.dart';
+import 'package:agroconnect/screens/favoritos/favoritos_screen.dart';
 import 'package:agroconnect/screens/marketplace/home_screen.dart';
 import 'package:agroconnect/screens/publicaciones/publicacion_detail_screen.dart';
 import 'package:agroconnect/services/api_client.dart';
@@ -329,6 +330,23 @@ void main() {
 
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(s.pedidos.last.url.path, endsWith('/logout'));
+  });
+
+  testWidgets('"Mis favoritos" se abre desde el menú de la cuenta', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor();
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Tu cuenta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mis favoritos'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FavoritosScreen), findsOneWidget);
+    expect(s.pedidos.last.url.path, endsWith('/favoritos'));
   });
 
   testWidgets('tocar una publicación abre su detalle', (tester) async {

@@ -16,6 +16,7 @@ import '../../widgets/auth/partes_auth.dart';
 import '../../widgets/categoria_chip.dart';
 import '../../widgets/publicacion_card.dart';
 import '../auth/login_screen.dart';
+import '../favoritos/favoritos_screen.dart';
 import '../publicaciones/publicacion_detail_screen.dart';
 
 /// Cuánto espera el buscador a que se deje de escribir antes de buscar (como
@@ -237,6 +238,18 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _abrirFavoritos() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FavoritosScreen(
+          servicio: _servicio,
+          usuarioId: _usuario?.id,
+          auth: widget.auth,
+        ),
+      ),
+    );
+  }
+
   Future<void> _cerrarSesion() async {
     await _auth.cerrarSesion();
     if (mounted) _irAlLogin();
@@ -271,6 +284,7 @@ class _HomeScreenState extends State<HomeScreen> {
               SliverToBoxAdapter(
                 child: _BarraSuperior(
                   usuario: usuario,
+                  alAbrirFavoritos: _abrirFavoritos,
                   alCerrarSesion: _cerrarSesion,
                 ),
               ),
@@ -424,9 +438,14 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _BarraSuperior extends StatelessWidget {
-  const _BarraSuperior({required this.usuario, required this.alCerrarSesion});
+  const _BarraSuperior({
+    required this.usuario,
+    required this.alAbrirFavoritos,
+    required this.alCerrarSesion,
+  });
 
   final Usuario? usuario;
+  final VoidCallback alAbrirFavoritos;
   final VoidCallback alCerrarSesion;
 
   @override
@@ -478,6 +497,16 @@ class _BarraSuperior extends StatelessWidget {
                 ),
                 const PopupMenuDivider(),
               ],
+              PopupMenuItem<void>(
+                onTap: alAbrirFavoritos,
+                child: const Row(
+                  children: [
+                    Icon(LucideIcons.heart, size: 20),
+                    SizedBox(width: 10),
+                    Text('Mis favoritos'),
+                  ],
+                ),
+              ),
               PopupMenuItem<void>(
                 onTap: alCerrarSesion,
                 child: const Row(

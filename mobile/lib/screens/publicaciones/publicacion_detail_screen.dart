@@ -10,6 +10,7 @@ import '../../utils/categorias.dart';
 import '../../utils/formato.dart';
 import '../../utils/whatsapp.dart';
 import '../../widgets/auth/partes_auth.dart';
+import '../../widgets/boton_favorito.dart';
 import '../../widgets/seccion_resenas.dart';
 import '../../widgets/whatsapp_button.dart';
 
@@ -17,9 +18,10 @@ import '../../widgets/whatsapp_button.dart';
 /// y el productor con su teléfono. Arranca mostrando lo que ya se sabía por
 /// la tarjeta del inicio y completa el resto cuando responde la API.
 ///
-/// Se suman en sus tarjetas: solicitar compra (KAN-120), favorito
-/// (KAN-191), denunciar (KAN-133), localidad y distancia (KAN-335) y cambiar
-/// el estado (KAN-107).
+/// Arriba a la derecha, el corazón para guardarla en favoritos (KAN-191).
+///
+/// Se suman en sus tarjetas: solicitar compra (KAN-120), denunciar
+/// (KAN-133), localidad y distancia (KAN-335) y cambiar el estado (KAN-107).
 class PublicacionDetailScreen extends StatefulWidget {
   const PublicacionDetailScreen({
     super.key,
@@ -27,6 +29,7 @@ class PublicacionDetailScreen extends StatefulWidget {
     this.inicial,
     this.servicio,
     this.usuarioId,
+    this.alCambiarFavorito,
   });
 
   final int id;
@@ -38,6 +41,10 @@ class PublicacionDetailScreen extends StatefulWidget {
   /// Quién está mirando: si es el dueño, ve su teléfono sin botones de
   /// contacto (no tiene sentido escribirse a uno mismo).
   final int? usuarioId;
+
+  /// Avisa cuando se guardó o sacó de favoritos, ya confirmado por el
+  /// servidor (así "Mis favoritos" sabe que tiene que actualizarse).
+  final ValueChanged<bool>? alCambiarFavorito;
 
   @override
   State<PublicacionDetailScreen> createState() =>
@@ -51,6 +58,10 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
   bool _completa = false;
   String? _error;
   bool _noDisponible = false;
+
+  /// null hasta que llega el detalle (la tarjeta del inicio no lo sabe).
+  bool? _esFavorito;
+  bool _guardandoFavorito = false;
 
   // El título va en la barra de arriba solo cuando la galería ya se achicó al
   // bajar; con la galería abierta ya está escrito abajo, en grande.
@@ -86,12 +97,51 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
         setState(() {
           _publicacion = publicacion;
           _completa = true;
+          _esFavorito = publicacion.esFavorito;
         });
       }
     } on NoEncontrado {
       if (mounted) setState(() => _noDisponible = true);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.mensaje);
+    }
+  }
+
+  /// Cambia al toque y, si el servidor no lo guarda, vuelve a como estaba y
+  /// avisa (como la web). Mientras se guarda, otro toque no hace nada.
+  Future<void> _cambiarFavorito() async {
+    if (_guardandoFavorito) return;
+    final nuevo = !(_esFavorito ?? false);
+    final avisos = ScaffoldMessenger.of(context);
+    setState(() {
+      _esFavorito = nuevo;
+      _guardandoFavorito = true;
+    });
+    try {
+      if (nuevo) {
+        await _servicio.guardarFavorito(widget.id);
+      } else {
+        await _servicio.sacarFavorito(widget.id);
+      }
+      widget.alCambiarFavorito?.call(nuevo);
+      avisos
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              nuevo
+                  ? 'La guardaste en Mis favoritos.'
+                  : 'La sacaste de Mis favoritos.',
+            ),
+          ),
+        );
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _esFavorito = !nuevo);
+      avisos
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.mensaje)));
+    } finally {
+      if (mounted) setState(() => _guardandoFavorito = false);
     }
   }
 
@@ -144,6 +194,17 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
               padding: EdgeInsets.all(8),
               child: _BotonVolver(),
             ),
+            // Como en la web, no en las publicaciones propias.
+            actions: [
+              if (_esFavorito != null && widget.usuarioId != p.productor.id)
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: BotonFavorito(
+                    activo: _esFavorito!,
+                    alTocar: _cambiarFavorito,
+                  ),
+                ),
+            ],
           ),
           SliverPadding(
             padding: EdgeInsets.fromLTRB(

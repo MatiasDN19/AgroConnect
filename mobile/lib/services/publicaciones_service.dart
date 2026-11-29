@@ -46,6 +46,24 @@ class PublicacionesService {
     ];
   }
 
+  /// "Mis favoritos" de quien entró (KAN-191), de a 12, de la publicación más
+  /// nueva a la más vieja. Vienen todas, aunque estén pausadas o vendidas.
+  Future<PaginaPublicaciones> favoritos({int pagina = 1}) async {
+    final respuesta = await _api.get(
+      '/favoritos',
+      query: {'page': '$pagina'},
+    ) as Map<String, dynamic>;
+    return PaginaPublicaciones.fromJson(respuesta);
+  }
+
+  /// Guarda o saca una publicación de favoritos. Las dos son idempotentes:
+  /// repetirlas no rompe nada.
+  Future<void> guardarFavorito(int publicacionId) =>
+      _api.post('/publicaciones/$publicacionId/favorito');
+
+  Future<void> sacarFavorito(int publicacionId) =>
+      _api.delete('/publicaciones/$publicacionId/favorito');
+
   /// "Sugeridos para vos": según lo que le interesa a cada uno.
   Future<List<Publicacion>> sugeridas() async {
     final respuesta = await _api.get('/publicaciones/sugeridas');
@@ -87,6 +105,7 @@ class PaginaPublicaciones {
     required this.pagina,
     required this.ultimaPagina,
     required this.total,
+    this.porPagina = 12,
     this.categorias = const [],
   });
 
@@ -103,6 +122,7 @@ class PaginaPublicaciones {
       pagina: (datos['current_page'] as num?)?.toInt() ?? 1,
       ultimaPagina: (datos['last_page'] as num?)?.toInt() ?? 1,
       total: (datos['total'] as num?)?.toInt() ?? publicaciones.length,
+      porPagina: (datos['per_page'] as num?)?.toInt() ?? 12,
       categorias: [
         if (json['categorias'] is List)
           for (final c in json['categorias'] as List)
@@ -115,6 +135,7 @@ class PaginaPublicaciones {
   final int pagina;
   final int ultimaPagina;
   final int total;
+  final int porPagina;
   final List<Categoria> categorias;
 
   bool get hayMas => pagina < ultimaPagina;
