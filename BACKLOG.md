@@ -3605,6 +3605,31 @@ Guía — casos a cubrir:
 
 </details>
 
+<details>
+<summary>**KAN-355** [backend] — Backend API: devolver mi_solicitud y mi_denuncia en el detalle de la publicación</summary>
+
+Archivos a crear/modificar:
+
+* `app/Http/Controllers/Api/PublicacionController.php` — método `show`.
+* `app/Http/Resources/PublicacionResource.php` — exponer los dos campos nuevos.
+* `docs/api-rest.md` — documentar los campos en `PublicacionResource` y en `GET /api/publicaciones/{publicacion}`.
+* Tests de la API del detalle (Feature).
+
+Guía:
+
+1. En `show` de la API, para el usuario autenticado, cargar lo mismo que ya arma `PublicacionController::show` de la web:
+   * `mi_solicitud`: la **última** solicitud de compra del usuario en esa publicación (`latest()->latest('id')`), solo `estado` y `created_at`; `null` si no tiene.
+   * `mi_denuncia`: la denuncia del usuario en esa publicación (los mismos campos que usa la web); `null` si no tiene.
+2. Exponerlos en `PublicacionResource` solo cuando vienen cargados (como `es_favorito`), para no cambiar el listado.
+3. Tests: sin solicitud → `null`; con una rechazada y otra pendiente → devuelve la última (pendiente); no muestra solicitudes ni denuncias de otros usuarios.
+4. Actualizar `docs/api-rest.md`.
+
+Para qué: la app (KAN-120 solicitar compra, KAN-133 denunciar) tiene que mostrar en qué quedó la solicitud o la denuncia en vez del botón, igual que la web, y hoy el detalle de la API no lo manda.
+
+Relacionada: KAN-120, KAN-133.
+
+</details>
+
 ### KAN-135 — Ver y gestionar las solicitudes de compra que recibí
 
 > Como productor, quiero ver las solicitudes de compra que recibí sobre mis publicaciones y aceptarlas o rechazarlas, para coordinar la entrega con el comprador o descartar las que no me interesan.
