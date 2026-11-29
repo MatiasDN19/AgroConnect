@@ -3,15 +3,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/publicacion.dart';
+import '../../models/solicitud_compra.dart';
+import '../../models/usuario.dart';
 import '../../services/api_exception.dart';
 import '../../services/auth_service.dart';
 import '../../services/publicaciones_service.dart';
+import '../../services/solicitudes_compra_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/categorias.dart';
 import '../../utils/formato.dart';
 import '../../utils/whatsapp.dart';
 import '../../widgets/auth/partes_auth.dart';
+import '../../widgets/aviso_verificar_email.dart';
+import '../../widgets/barra_compra.dart';
 import '../../widgets/boton_favorito.dart';
+import '../../widgets/hoja_solicitud_compra.dart';
 import '../../widgets/seccion_resenas.dart';
 import '../../widgets/whatsapp_button.dart';
 
@@ -20,18 +26,19 @@ import '../../widgets/whatsapp_button.dart';
 /// la tarjeta del inicio y completa el resto cuando responde la API.
 ///
 /// Arriba a la derecha, el corazón para guardarla en favoritos (KAN-191).
+/// Abajo, una barra fija para solicitar la compra (KAN-120).
 ///
-/// Se suman en sus tarjetas: solicitar compra (KAN-120), denunciar
-/// (KAN-133), localidad y distancia (KAN-335) y cambiar el estado (KAN-107).
+/// Se suman en sus tarjetas: denunciar (KAN-133), localidad y distancia
+/// (KAN-335) y cambiar el estado (KAN-107).
 class PublicacionDetailScreen extends StatefulWidget {
   const PublicacionDetailScreen({
     super.key,
     required this.id,
     this.inicial,
     this.servicio,
-    this.usuarioId,
-    this.emailVerificado = true,
+    this.usuario,
     this.auth,
+    this.solicitudes,
     this.alCambiarFavorito,
   });
 
@@ -41,14 +48,14 @@ class PublicacionDetailScreen extends StatefulWidget {
   final Publicacion? inicial;
   final PublicacionesService? servicio;
 
-  /// Quién está mirando: si es el dueño, ve su teléfono sin botones de
-  /// contacto (no tiene sentido escribirse a uno mismo).
-  final int? usuarioId;
-
-  /// Si quien mira ya verificó su email: si no, en vez de "Dejar una
-  /// reseña" se le avisa (KAN-122).
-  final bool emailVerificado;
+  /// Quién está mirando:
+  /// - si es el dueño, ve su teléfono sin botones de contacto y no puede
+  ///   reseñar ni comprar lo suyo;
+  /// - el admin no compra (modera desde su panel), como en la web;
+  /// - sin el email verificado, se le avisa antes de reseñar o comprar.
+  final Usuario? usuario;
   final AuthService? auth;
+  final SolicitudesCompraService? solicitudes;
 
   /// Avisa cuando se guardó o sacó de favoritos, ya confirmado por el
   /// servidor (así "Mis favoritos" sabe que tiene que actualizarse).
@@ -70,6 +77,17 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
   /// null hasta que llega el detalle (la tarjeta del inicio no lo sabe).
   bool? _esFavorito;
   bool _guardandoFavorito = false;
+
+  /// Lo comparten las reseñas y la barra de compra: si se verifica en uno,
+  /// el otro se entera.
+  late bool _emailVerificado = widget.usuario?.emailVerificado ?? true;
+
+  /// La última solicitud de compra de quien mira (o la que acaba de mandar).
+  SolicitudCompra? _miSolicitud;
+  late final SolicitudesCompraService _solicitudes =
+      widget.solicitudes ?? SolicitudesCompraService();
+
+  int? get _usuarioId => widget.usuario?.id;
 
   // El título va en la barra de arriba solo cuando la galería ya se achicó al
   // bajar; con la galería abierta ya está escrito abajo, en grande.
@@ -106,6 +124,9 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
           _publicacion = publicacion;
           _completa = true;
           _esFavorito = publicacion.esFavorito;
+          // Si la API no la manda todavía (KAN-355), se queda la que se
+          // mandó desde acá.
+          _miSolicitud = publicacion.miSolicitud ?? _miSolicitud;
         });
       }
     } on NoEncontrado {
@@ -153,6 +174,74 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
     }
   }
 
+  /// "Solicitar compra": sin el email verificado, primero el aviso; si no,
+  /// la hoja con la cantidad y el mensaje.
+  Future<void> _solicitar() async {
+    final p = _publicacion;
+    if (p == null) return;
+    if (!_emailVerificado) {
+      await _avisarVerificacion();
+      return;
+    }
+    final resultado = await mostrarHojaSolicitud(
+      context,
+      publicacion: p,
+      servicio: _solicitudes,
+    );
+    if (!mounted || resultado == null) return;
+    if (resultado.sinVerificar) {
+      setState(() => _emailVerificado = false);
+      await _avisarVerificacion();
+      return;
+    }
+    setState(() => _miSolicitud = resultado.solicitud);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Le mandamos tu solicitud al productor.')),
+    );
+  }
+
+  /// El aviso de verificar el email en una hoja; se cierra solo cuando
+  /// "Ya lo verifiqué" confirma que está verificado.
+  Future<void> _avisarVerificacion() => showModalBottomSheet<void>(
+    context: context,
+    useSafeArea: true,
+    showDragHandle: true,
+    backgroundColor: Colors.white,
+    builder: (hoja) => Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        20 + MediaQuery.paddingOf(hoja).bottom,
+      ),
+      child: AvisoVerificarEmail(
+        accion: 'solicitar una compra',
+        auth: widget.auth,
+        alVerificar: () {
+          setState(() => _emailVerificado = true);
+          Navigator.of(hoja).pop();
+        },
+      ),
+    ),
+  );
+
+  /// La barra de compra, o null si no corresponde: al dueño y al admin no se
+  /// les muestra; pausada o vendida, solo si ya había una solicitud (para
+  /// ver en qué quedó), como la web.
+  Widget? _barraCompra(Publicacion p) {
+    if (!_completa) return null;
+    final esDueno = _usuarioId == p.productor.id;
+    if (esDueno || widget.usuario?.rol == Roles.admin) return null;
+    if (!p.estaActiva && _miSolicitud == null) return null;
+    final puedePedir =
+        p.estaActiva && p.stock > 0 && !(_miSolicitud?.estaPendiente ?? false);
+    return BarraCompra(
+      publicacion: p,
+      miSolicitud: _miSolicitud,
+      alSolicitar: puedePedir ? _solicitar : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = _publicacion;
@@ -177,6 +266,7 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
     final ancho = MediaQuery.sizeOf(context).width;
 
     return Scaffold(
+      bottomNavigationBar: _barraCompra(p),
       body: CustomScrollView(
         controller: _scroll,
         slivers: [
@@ -204,7 +294,7 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
             ),
             // Como en la web, no en las publicaciones propias.
             actions: [
-              if (_esFavorito != null && widget.usuarioId != p.productor.id)
+              if (_esFavorito != null && _usuarioId != p.productor.id)
                 Padding(
                   padding: const EdgeInsets.all(8),
                   child: BotonFavorito(
@@ -257,16 +347,18 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
                     titulo: 'Productor',
                     child: _Productor(
                       publicacion: p,
-                      esDueno: widget.usuarioId == p.productor.id,
+                      esDueno: _usuarioId == p.productor.id,
                     ),
                   ),
                   const SizedBox(height: 24),
                   SeccionResenas(
                     publicacionId: widget.id,
                     servicio: _servicio,
-                    usuarioId: widget.usuarioId,
-                    esDueno: widget.usuarioId == p.productor.id,
-                    emailVerificado: widget.emailVerificado,
+                    usuarioId: _usuarioId,
+                    esDueno: _usuarioId == p.productor.id,
+                    emailVerificado: _emailVerificado,
+                    alCambiarVerificacion: (verificado) =>
+                        setState(() => _emailVerificado = verificado),
                     auth: widget.auth,
                     // Para que el promedio de arriba sume la reseña nueva.
                     alPublicar: _cargar,

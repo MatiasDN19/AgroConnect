@@ -1,5 +1,6 @@
 import '../config/env.dart';
 import 'categoria.dart';
+import 'solicitud_compra.dart';
 
 /// Una publicación como la devuelven `GET /api/publicaciones` (con solo la
 /// portada) y `GET /api/publicaciones/{id}` (con todas las fotos y las
@@ -20,6 +21,7 @@ class Publicacion {
     this.cantidadResenas,
     this.distanciaKm,
     this.esFavorito,
+    this.miSolicitud,
   });
 
   static const estadoActiva = 'activa';
@@ -28,6 +30,7 @@ class Publicacion {
     final fotos = json['fotos'];
     final resenas = json['resenas'];
     final categoria = json['categoria'];
+    final miSolicitud = json['mi_solicitud'];
 
     return Publicacion(
       id: json['id'] as int,
@@ -53,6 +56,9 @@ class Publicacion {
         final bool b => b,
         _ => null,
       },
+      miSolicitud: miSolicitud is Map<String, dynamic>
+          ? SolicitudCompra.fromJson(miSolicitud)
+          : null,
     );
   }
 
@@ -75,6 +81,10 @@ class Publicacion {
   /// Si quien mira la tiene en favoritos (KAN-191). Lo mandan el detalle y
   /// "Mis favoritos"; el listado no, y ahí queda null (no se sabe).
   final bool? esFavorito;
+
+  /// La última solicitud de compra de quien mira (KAN-120). La manda el
+  /// detalle cuando esté KAN-355; mientras tanto, null.
+  final SolicitudCompra? miSolicitud;
 
   String? get portadaUrl => fotos.firstOrNull;
   bool get estaActiva => estado == estadoActiva;

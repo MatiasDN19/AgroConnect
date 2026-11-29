@@ -232,8 +232,7 @@ class _HomeScreenState extends State<HomeScreen> {
           id: publicacion.id,
           inicial: publicacion,
           servicio: _servicio,
-          usuarioId: _usuario?.id,
-          emailVerificado: _usuario?.emailVerificado ?? true,
+          usuario: _usuario,
           auth: _auth,
         ),
       ),
@@ -245,8 +244,7 @@ class _HomeScreenState extends State<HomeScreen> {
       MaterialPageRoute<void>(
         builder: (_) => FavoritosScreen(
           servicio: _servicio,
-          usuarioId: _usuario?.id,
-          emailVerificado: _usuario?.emailVerificado ?? true,
+          usuario: _usuario,
           auth: _auth,
         ),
       ),

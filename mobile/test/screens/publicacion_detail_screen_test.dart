@@ -4,8 +4,12 @@ import 'dart:convert' show jsonDecode;
 import 'package:agroconnect/models/publicacion.dart';
 import 'package:agroconnect/screens/publicaciones/publicacion_detail_screen.dart';
 import 'package:agroconnect/services/api_client.dart';
+import 'package:agroconnect/widgets/barra_compra.dart';
+import 'package:agroconnect/widgets/hoja_solicitud_compra.dart';
 import 'package:agroconnect/services/publicaciones_service.dart';
 import 'package:agroconnect/services/auth_service.dart';
+import 'package:agroconnect/services/solicitudes_compra_service.dart';
+import 'package:agroconnect/models/usuario.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -20,6 +24,7 @@ Map<String, dynamic> _detalle({
   String? telefono = '+543704202022',
   String descripcion = 'Caja de 12 yogures de la cooperativa.',
   bool? esFavorito,
+  Map<String, dynamic>? miSolicitud,
 }) => {
   'id': 4,
   'titulo': 'Caja de yogur',
@@ -30,6 +35,7 @@ Map<String, dynamic> _detalle({
   'estado': estado,
   'puntuacion_promedio': 4,
   'es_favorito': ?esFavorito,
+  'mi_solicitud': ?miSolicitud,
   'usuario': {
     'id': 3,
     'name': 'Matías Núñez',
@@ -94,7 +100,7 @@ Widget _pantalla(
     id: 4,
     inicial: inicial,
     servicio: servicio,
-    usuarioId: usuarioId,
+    usuario: usuarioDePrueba(usuarioId),
   ),
 );
 
@@ -137,9 +143,10 @@ void main() {
 
     expect(find.text('Descripción'), findsOneWidget);
     expect(find.text('Caja de 12 yogures de la cooperativa.'), findsOneWidget);
+    // El precio va en el detalle y en la barra de compra de abajo.
     expect(
       find.textContaining(r'$ 5.000,00', findRichText: true),
-      findsOneWidget,
+      findsNWidgets(2),
     );
     expect(find.text('24 disponibles'), findsOneWidget);
     expect(find.text('4,0 · 1 reseña'), findsOneWidget);
@@ -336,6 +343,8 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.ensureVisible(find.text('Reintentar'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Ana Ruiz'), 200);
@@ -358,7 +367,7 @@ void main() {
         app(
           PublicacionDetailScreen(
             id: 4,
-            usuarioId: usuarioId,
+            usuario: usuarioDePrueba(usuarioId),
             alCambiarFavorito: avisos?.add,
             servicio: _servicio((pedido) async {
               pedidos.add(pedido);
@@ -499,8 +508,10 @@ void main() {
         app(
           PublicacionDetailScreen(
             id: 4,
-            usuarioId: usuarioId,
-            emailVerificado: emailVerificado,
+            usuario: usuarioDePrueba(
+              usuarioId,
+              emailVerificado: emailVerificado,
+            ),
             servicio: PublicacionesService(api: api),
             auth: AuthService(api: api),
           ),
@@ -696,6 +707,235 @@ void main() {
 
       expect(find.text('Dejá tu reseña'), findsNothing);
       expect(find.text('Reenviar el email'), findsOneWidget);
+    });
+  });
+
+  group('solicitar compra (KAN-120)', () {
+    /// Abre el detalle (stock 24, \$ 5.000 la caja) con un servidor que
+    /// recibe solicitudes. [alSolicitar] reemplaza la respuesta del POST.
+    Future<List<http.Request>> abrir(
+      WidgetTester tester, {
+      int? usuarioId = 5,
+      String rol = Roles.comprador,
+      bool emailVerificado = true,
+      String estado = 'activa',
+      Map<String, dynamic>? miSolicitud,
+      http.Response Function()? alSolicitar,
+    }) async {
+      comoCelular(tester);
+      final pedidos = <http.Request>[];
+      Future<http.Response> responder(http.Request pedido) async {
+        pedidos.add(pedido);
+        final ruta = pedido.url.path;
+        if (ruta.endsWith('/solicitudes-compra')) {
+          if (alSolicitar != null) return alSolicitar();
+          final cuerpo = jsonDecode(pedido.body) as Map<String, dynamic>;
+          return json({
+            'data': {
+              'id': 30,
+              'publicacion_id': 4,
+              'usuario_id': usuarioId,
+              'cantidad': cuerpo['cantidad'],
+              'mensaje': cuerpo['mensaje'],
+              'estado': 'pendiente',
+              'created_at': '2026-11-28T15:00:00.000000Z',
+            },
+          }, 201);
+        }
+        if (ruta.endsWith('/resenas')) return json({'data': []});
+        return json({
+          'data': _detalle(estado: estado, miSolicitud: miSolicitud),
+        });
+      }
+
+      final api = ApiClient(
+        cliente: MockClient(responder),
+        tokens: TokensEnMemoria('1|abc'),
+        baseUrl: 'http://api.test/api',
+      );
+      await tester.pumpWidget(
+        app(
+          PublicacionDetailScreen(
+            id: 4,
+            usuario: usuarioDePrueba(
+              usuarioId,
+              rol: rol,
+              emailVerificado: emailVerificado,
+            ),
+            servicio: PublicacionesService(api: api),
+            solicitudes: SolicitudesCompraService(api: api),
+            auth: AuthService(api: api),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return pedidos;
+    }
+
+    Future<void> abrirHoja(WidgetTester tester) async {
+      await tester.tap(find.text('Solicitar compra'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'elige cantidad, ve el subtotal y queda "esperando respuesta"',
+      (tester) async {
+        final pedidos = await abrir(tester);
+        await abrirHoja(tester);
+
+        expect(find.text('Disponibles: 24 caja'), findsOneWidget);
+        // El subtotal de la hoja (la barra de atrás también muestra el precio).
+        Finder enHoja(String texto) => find.descendant(
+          of: find.byType(HojaSolicitudCompra),
+          matching: find.text(texto),
+        );
+        expect(enHoja(r'$ 5.000,00'), findsOneWidget); // subtotal de 1
+        await tester.tap(find.byTooltip('Uno más'));
+        await tester.pump();
+        expect(enHoja(r'$ 10.000,00'), findsOneWidget);
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Mensaje (opcional)'),
+          'Paso el sábado.',
+        );
+        await tester.tap(find.text('Enviar solicitud'));
+        await tester.pumpAndSettle();
+
+        final envio = pedidos.lastWhere((p) => p.method == 'POST');
+        expect(envio.url.path, endsWith('/publicaciones/4/solicitudes-compra'));
+        expect(jsonDecode(envio.body), {
+          'cantidad': 2,
+          'mensaje': 'Paso el sábado.',
+        });
+        expect(find.text('Enviar solicitud'), findsNothing); // se cerró
+        expect(
+          find.text('Le mandamos tu solicitud al productor.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Solicitud enviada: esperando respuesta'),
+          findsOneWidget,
+        );
+        // Con una pendiente no se puede pedir otra.
+        expect(find.text('Solicitar compra'), findsNothing);
+        expect(find.text('Pedir otra vez'), findsNothing);
+      },
+    );
+
+    testWidgets('más que el stock: avisa sin mandar nada', (tester) async {
+      final pedidos = await abrir(tester);
+      await abrirHoja(tester);
+
+      await tester.enterText(find.widgetWithText(TextField, '1'), '30');
+      await tester.pump();
+      expect(find.byTooltip('Uno más'), findsOneWidget);
+      await tester.tap(find.text('Enviar solicitud'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Elegí una cantidad entre 1 y 24.'), findsOneWidget);
+      expect(pedidos.where((p) => p.method == 'POST'), isEmpty);
+    });
+
+    testWidgets(
+      'el error de la API ("ya tenés una pendiente") queda en la hoja',
+      (tester) async {
+        await abrir(
+          tester,
+          alSolicitar: () => json({
+            'message': 'Ya tenés una solicitud pendiente.',
+            'errors': {
+              'publicacion': ['Ya tenés una solicitud pendiente.'],
+            },
+          }, 422),
+        );
+        await abrirHoja(tester);
+        await tester.tap(find.text('Enviar solicitud'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Enviar solicitud'), findsOneWidget); // sigue abierta
+        expect(find.text('Ya tenés una solicitud pendiente.'), findsOneWidget);
+      },
+    );
+
+    testWidgets('el dueño no ve la barra', (tester) async {
+      await abrir(tester, usuarioId: 3); // el productor
+      expect(find.byType(BarraCompra), findsNothing);
+    });
+
+    testWidgets('el admin tampoco (modera, no compra)', (tester) async {
+      await abrir(tester, rol: Roles.admin);
+      expect(find.byType(BarraCompra), findsNothing);
+    });
+
+    testWidgets('si la rechazaron, lo dice y deja pedir otra vez', (
+      tester,
+    ) async {
+      await abrir(
+        tester,
+        miSolicitud: {
+          'estado': 'rechazada',
+          'created_at': '2026-11-20T15:00:00.000000Z',
+        },
+      );
+      expect(find.text('El productor rechazó tu solicitud'), findsOneWidget);
+      expect(
+        find.text('La enviaste el 20 de noviembre de 2026.'),
+        findsOneWidget,
+      );
+      expect(find.text('Pedir otra vez'), findsOneWidget);
+    });
+
+    testWidgets('pausada y sin solicitud: no hay barra', (tester) async {
+      await abrir(tester, estado: 'pausada');
+      expect(find.byType(BarraCompra), findsNothing);
+    });
+
+    testWidgets('pausada con una solicitud: se ve en qué quedó, sin pedir', (
+      tester,
+    ) async {
+      await abrir(
+        tester,
+        estado: 'pausada',
+        miSolicitud: {
+          'estado': 'aceptada',
+          'created_at': '2026-11-20T15:00:00.000000Z',
+        },
+      );
+      expect(find.text('¡El productor aceptó tu solicitud!'), findsOneWidget);
+      expect(find.text('Pedir otra vez'), findsNothing);
+    });
+
+    testWidgets('sin el email verificado, avisa en vez de abrir la hoja', (
+      tester,
+    ) async {
+      await abrir(tester, emailVerificado: false);
+      await abrirHoja(tester);
+
+      expect(find.text('Enviar solicitud'), findsNothing);
+      expect(
+        find.textContaining('Para solicitar una compra tenés que verificar'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('si la API pide verificar (409), cierra la hoja y avisa', (
+      tester,
+    ) async {
+      await abrir(
+        tester,
+        alSolicitar: () => json({
+          'message': 'Tu correo electrónico no está verificado.',
+          'code': 'email_no_verificado',
+        }, 409),
+      );
+      await abrirHoja(tester);
+      await tester.tap(find.text('Enviar solicitud'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enviar solicitud'), findsNothing);
+      expect(
+        find.textContaining('Para solicitar una compra tenés que verificar'),
+        findsOneWidget,
+      );
     });
   });
 }
