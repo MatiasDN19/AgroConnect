@@ -9,6 +9,7 @@ import '../services/publicaciones_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formato.dart';
 import 'auth/partes_auth.dart';
+import 'aviso_verificar_email.dart';
 import 'estrellas.dart';
 import 'hoja_resena.dart';
 
@@ -31,6 +32,7 @@ class SeccionResenas extends StatefulWidget {
     this.usuarioId,
     this.esDueno = false,
     this.emailVerificado = true,
+    this.alCambiarVerificacion,
     this.auth,
     this.alPublicar,
   });
@@ -41,7 +43,11 @@ class SeccionResenas extends StatefulWidget {
   /// Quién mira, para saber si ya dejó su reseña.
   final int? usuarioId;
   final bool esDueno;
+
+  /// Lo lleva el detalle: así, si se verifica acá, también se entera la
+  /// barra de compra (y al revés).
   final bool emailVerificado;
+  final ValueChanged<bool>? alCambiarVerificacion;
 
   /// Para reenviar el mail de verificación y ver si ya se verificó.
   final AuthService? auth;
@@ -54,11 +60,8 @@ class SeccionResenas extends StatefulWidget {
 }
 
 class _SeccionResenasState extends State<SeccionResenas> {
-  late final AuthService _auth = widget.auth ?? AuthService();
   List<Resena>? _resenas;
   String? _error;
-  late bool _emailVerificado = widget.emailVerificado;
-  bool _consultando = false;
 
   @override
   void initState() {
@@ -87,7 +90,7 @@ class _SeccionResenasState extends State<SeccionResenas> {
     );
     if (!mounted || resultado == null) return;
     if (resultado.sinVerificar) {
-      setState(() => _emailVerificado = false);
+      widget.alCambiarVerificacion?.call(false);
       return;
     }
     final resena = resultado.resena!;
@@ -96,36 +99,6 @@ class _SeccionResenasState extends State<SeccionResenas> {
       const SnackBar(content: Text('¡Gracias! Publicamos tu reseña.')),
     );
     widget.alPublicar?.call();
-  }
-
-  /// "Reenviar el email" y "Ya lo verifiqué" del aviso: los dos avisan con
-  /// un mensaje abajo.
-  Future<void> _reenviar() => _consultar(() => _auth.reenviarVerificacion());
-
-  Future<void> _yaVerifique() => _consultar(() async {
-    final usuario = await _auth.usuarioActual();
-    if (usuario.emailVerificado) {
-      if (mounted) setState(() => _emailVerificado = true);
-      return '¡Listo! Ya podés dejar tu reseña.';
-    }
-    return 'Todavía no figura verificado. Tocá el link del mail que te '
-        'mandamos y volvé a probar.';
-  });
-
-  Future<void> _consultar(Future<String> Function() pedido) async {
-    if (_consultando) return;
-    final avisos = ScaffoldMessenger.of(context);
-    setState(() => _consultando = true);
-    String mensaje;
-    try {
-      mensaje = await pedido();
-    } on ApiException catch (e) {
-      mensaje = e.mensaje;
-    }
-    if (mounted) setState(() => _consultando = false);
-    avisos
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
   /// Lo de abajo de la lista: dejar una reseña, el "gracias" o el aviso.
@@ -141,11 +114,11 @@ class _SeccionResenasState extends State<SeccionResenas> {
         style: TextStyle(color: AppColors.texto2),
       );
     }
-    if (!_emailVerificado) {
-      return _AvisoVerificarEmail(
-        ocupado: _consultando,
-        alReenviar: _reenviar,
-        alVerificar: _yaVerifique,
+    if (!widget.emailVerificado) {
+      return AvisoVerificarEmail(
+        accion: 'dejar tu reseña',
+        auth: widget.auth,
+        alVerificar: () => widget.alCambiarVerificacion?.call(true),
       );
     }
     return OutlinedButton.icon(
@@ -216,73 +189,6 @@ class _SeccionResenasState extends State<SeccionResenas> {
           ),
         if (dejarResena != null) ...[const SizedBox(height: 14), dejarResena],
       ],
-    );
-  }
-}
-
-/// Como el BloqueVerificarEmail de la web, con lo que se puede hacer desde el
-/// celular: pedir el mail de nuevo y, después de tocar el link, avisar que
-/// ya está.
-class _AvisoVerificarEmail extends StatelessWidget {
-  const _AvisoVerificarEmail({
-    required this.ocupado,
-    required this.alReenviar,
-    required this.alVerificar,
-  });
-
-  final bool ocupado;
-  final VoidCallback alReenviar;
-  final VoidCallback alVerificar;
-
-  static const _texto = Color(0xFF451A03); // amber-950
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFFBEB), // amber-50
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFDE68A)), // amber-200
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                LucideIcons.mailWarning,
-                size: 20,
-                color: Color(0xFFD97706), // amber-600
-              ),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Para dejar una reseña tenés que verificar tu email. '
-                  'Buscá el mail que te mandamos y tocá el link.',
-                  style: TextStyle(color: _texto, height: 1.4),
-                ),
-              ),
-            ],
-          ),
-          Wrap(
-            spacing: 4,
-            children: [
-              TextButton(
-                onPressed: ocupado ? null : alReenviar,
-                style: TextButton.styleFrom(foregroundColor: _texto),
-                child: const Text('Reenviar el email'),
-              ),
-              TextButton(
-                onPressed: ocupado ? null : alVerificar,
-                style: TextButton.styleFrom(foregroundColor: _texto),
-                child: const Text('Ya lo verifiqué'),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

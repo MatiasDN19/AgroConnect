@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/publicacion.dart';
+import '../../models/usuario.dart';
 import '../../services/api_exception.dart';
 import '../../services/auth_service.dart';
 import '../../services/publicaciones_service.dart';
@@ -24,17 +25,10 @@ const etiquetasNoDisponible = {
 /// guardadas con la misma tarjeta del inicio, de a páginas. El corazón de
 /// cada una la saca de la lista, con "Deshacer" por si fue sin querer.
 class FavoritosScreen extends StatefulWidget {
-  const FavoritosScreen({
-    super.key,
-    this.servicio,
-    this.usuarioId,
-    this.emailVerificado = true,
-    this.auth,
-  });
+  const FavoritosScreen({super.key, this.servicio, this.usuario, this.auth});
 
   final PublicacionesService? servicio;
-  final int? usuarioId;
-  final bool emailVerificado;
+  final Usuario? usuario;
 
   /// Para volver al login si se venció la sesión.
   final AuthService? auth;
@@ -207,8 +201,7 @@ class _FavoritosScreenState extends State<FavoritosScreen> {
           id: publicacion.id,
           inicial: publicacion,
           servicio: _servicio,
-          usuarioId: widget.usuarioId,
-          emailVerificado: widget.emailVerificado,
+          usuario: widget.usuario,
           auth: widget.auth,
           alCambiarFavorito: (_) => cambio = true,
         ),

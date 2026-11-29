@@ -18,6 +18,14 @@ void main() {
     expect(textoDistancia(34.2), 'a 34 km');
   });
 
+  test('cantidades con puntos de miles, como en la web', () {
+    expect(formatearCantidad(800), '800');
+    expect(formatearCantidad(50000), '50.000');
+    expect(formatearCantidad(1234567), '1.234.567');
+    expect(formatearCantidad(2.5), '2,5');
+    expect(formatearCantidad(1500.5), '1.500,5');
+  });
+
   test('fecha y puntuación como en la web', () {
     expect(formatearFecha(DateTime(2026, 11, 12)), '12 de noviembre de 2026');
     expect(formatearFecha(DateTime(2027, 1, 5)), '5 de enero de 2027');

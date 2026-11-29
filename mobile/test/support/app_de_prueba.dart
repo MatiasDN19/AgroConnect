@@ -30,6 +30,21 @@ http.Response json(Object cuerpo, [int estado = 200]) => http.Response(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
+/// Quien mira una pantalla en los tests (null si [id] es null).
+Usuario? usuarioDePrueba(
+  int? id, {
+  bool emailVerificado = true,
+  String rol = Roles.comprador,
+}) => id == null
+    ? null
+    : Usuario(
+        id: id,
+        nombre: 'Carlos Gómez',
+        email: 'carlos@ejemplo.com',
+        rol: rol,
+        emailVerificado: emailVerificado,
+      );
+
 /// Pantalla que reemplaza a la app en los tests: muestra con quién se entró.
 Widget pantallaApp(Usuario usuario) =>
     Scaffold(body: Text('App de ${usuario.nombre}'));

@@ -96,7 +96,7 @@ _servidor(
 }
 
 Widget _pantalla(PublicacionesService servicio) =>
-    app(FavoritosScreen(servicio: servicio, usuarioId: 4));
+    app(FavoritosScreen(servicio: servicio, usuario: usuarioDePrueba(4)));
 
 void main() {
   testWidgets('muestra cuántas hay y marca las que ya no están disponibles', (
