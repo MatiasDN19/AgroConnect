@@ -24,10 +24,17 @@ const etiquetasNoDisponible = {
 /// guardadas con la misma tarjeta del inicio, de a páginas. El corazón de
 /// cada una la saca de la lista, con "Deshacer" por si fue sin querer.
 class FavoritosScreen extends StatefulWidget {
-  const FavoritosScreen({super.key, this.servicio, this.usuarioId, this.auth});
+  const FavoritosScreen({
+    super.key,
+    this.servicio,
+    this.usuarioId,
+    this.emailVerificado = true,
+    this.auth,
+  });
 
   final PublicacionesService? servicio;
   final int? usuarioId;
+  final bool emailVerificado;
 
   /// Para volver al login si se venció la sesión.
   final AuthService? auth;
@@ -201,6 +208,8 @@ class _FavoritosScreenState extends State<FavoritosScreen> {
           inicial: publicacion,
           servicio: _servicio,
           usuarioId: widget.usuarioId,
+          emailVerificado: widget.emailVerificado,
+          auth: widget.auth,
           alCambiarFavorito: (_) => cambio = true,
         ),
       ),

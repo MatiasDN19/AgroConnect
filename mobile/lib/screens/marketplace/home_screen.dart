@@ -233,6 +233,8 @@ class _HomeScreenState extends State<HomeScreen> {
           inicial: publicacion,
           servicio: _servicio,
           usuarioId: _usuario?.id,
+          emailVerificado: _usuario?.emailVerificado ?? true,
+          auth: _auth,
         ),
       ),
     );
@@ -244,7 +246,8 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (_) => FavoritosScreen(
           servicio: _servicio,
           usuarioId: _usuario?.id,
-          auth: widget.auth,
+          emailVerificado: _usuario?.emailVerificado ?? true,
+          auth: _auth,
         ),
       ),
     );

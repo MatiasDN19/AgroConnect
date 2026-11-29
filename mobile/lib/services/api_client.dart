@@ -103,6 +103,8 @@ class ApiClient {
         return CuentaInhabilitada(mensaje ?? 'Tu cuenta fue inhabilitada.');
       case 403:
         return SinPermiso(mensaje ?? 'No tenés permiso para hacer esto.');
+      case 409 when datos['code'] == 'email_no_verificado':
+        return const EmailSinVerificar();
       case 404:
         return NoEncontrado(mensaje ?? 'No encontramos lo que buscabas.');
       case 422:
