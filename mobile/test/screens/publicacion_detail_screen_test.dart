@@ -17,6 +17,7 @@ Map<String, dynamic> _detalle({
   List<String> fotos = const [],
   String? telefono = '+543704202022',
   String descripcion = 'Caja de 12 yogures de la cooperativa.',
+  bool? esFavorito,
 }) => {
   'id': 4,
   'titulo': 'Caja de yogur',
@@ -26,6 +27,7 @@ Map<String, dynamic> _detalle({
   'stock': 24,
   'estado': estado,
   'puntuacion_promedio': 4,
+  'es_favorito': ?esFavorito,
   'usuario': {
     'id': 3,
     'name': 'Matías Núñez',
@@ -336,5 +338,102 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Ana Ruiz'), 200);
     expect(intentos, 2);
+  });
+
+  group('favorito (KAN-191)', () {
+    /// Detalle con un servidor que guarda y saca favoritos; si [falla], el
+    /// guardar/sacar no anda.
+    Future<List<http.Request>> abrir(
+      WidgetTester tester, {
+      bool esFavorito = false,
+      bool falla = false,
+      int? usuarioId,
+      List<bool>? avisos,
+    }) async {
+      comoCelular(tester);
+      final pedidos = <http.Request>[];
+      await tester.pumpWidget(
+        app(
+          PublicacionDetailScreen(
+            id: 4,
+            usuarioId: usuarioId,
+            alCambiarFavorito: avisos?.add,
+            servicio: _servicio((pedido) async {
+              pedidos.add(pedido);
+              if (pedido.url.path.endsWith('/favorito')) {
+                if (falla) throw http.ClientException('Connection refused');
+                return json({'es_favorito': pedido.method == 'POST'});
+              }
+              return json({'data': _detalle(esFavorito: esFavorito)});
+            }),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return pedidos;
+    }
+
+    testWidgets('el corazón la guarda, avisa y se puede volver a sacar', (
+      tester,
+    ) async {
+      final avisos = <bool>[];
+      final pedidos = await abrir(tester, avisos: avisos);
+
+      await tester.tap(find.byTooltip('Guardar en favoritos'));
+      await tester.pumpAndSettle();
+      expect(pedidos.last.method, 'POST');
+      expect(pedidos.last.url.path, endsWith('/publicaciones/4/favorito'));
+      expect(find.byTooltip('Sacar de favoritos'), findsOneWidget);
+      expect(find.text('La guardaste en Mis favoritos.'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Sacar de favoritos'));
+      await tester.pumpAndSettle();
+      expect(pedidos.last.method, 'DELETE');
+      expect(find.byTooltip('Guardar en favoritos'), findsOneWidget);
+      expect(avisos, [true, false]);
+    });
+
+    testWidgets('si no se puede guardar, vuelve a como estaba y avisa', (
+      tester,
+    ) async {
+      final avisos = <bool>[];
+      await abrir(tester, esFavorito: true, falla: true, avisos: avisos);
+
+      await tester.tap(find.byTooltip('Sacar de favoritos'));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Sacar de favoritos'), findsOneWidget);
+      expect(
+        find.text(
+          'No pudimos conectarnos. Revisá tu conexión y probá de nuevo.',
+        ),
+        findsOneWidget,
+      );
+      expect(avisos, isEmpty);
+    });
+
+    testWidgets('en una publicación propia no está el corazón', (tester) async {
+      await abrir(tester, usuarioId: 3);
+      expect(find.byTooltip('Guardar en favoritos'), findsNothing);
+    });
+
+    testWidgets('hasta que llega el detalle no está (no se sabe si es)', (
+      tester,
+    ) async {
+      comoCelular(tester);
+      final respuesta = Completer<http.Response>();
+      await tester.pumpWidget(
+        _pantalla(
+          _servicio((_) => respuesta.future),
+          inicial: Publicacion.fromJson(_detalle()),
+        ),
+      );
+      await tester.pump();
+      expect(find.byTooltip('Guardar en favoritos'), findsNothing);
+
+      respuesta.complete(json({'data': _detalle(esFavorito: false)}));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Guardar en favoritos'), findsOneWidget);
+    });
   });
 }

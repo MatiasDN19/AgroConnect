@@ -19,6 +19,7 @@ class Publicacion {
     this.puntuacionPromedio,
     this.cantidadResenas,
     this.distanciaKm,
+    this.esFavorito,
   });
 
   static const estadoActiva = 'activa';
@@ -48,6 +49,10 @@ class Publicacion {
       // El listado no trae las reseñas (solo el promedio); el detalle sí.
       cantidadResenas: resenas is List ? resenas.length : null,
       distanciaKm: _numero(json['distancia']),
+      esFavorito: switch (json['es_favorito']) {
+        final bool b => b,
+        _ => null,
+      },
     );
   }
 
@@ -66,6 +71,10 @@ class Publicacion {
   final double? puntuacionPromedio;
   final int? cantidadResenas;
   final double? distanciaKm;
+
+  /// Si quien mira la tiene en favoritos (KAN-191). Lo mandan el detalle y
+  /// "Mis favoritos"; el listado no, y ahí queda null (no se sabe).
+  final bool? esFavorito;
 
   String? get portadaUrl => fotos.firstOrNull;
   bool get estaActiva => estado == estadoActiva;
