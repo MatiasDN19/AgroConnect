@@ -1,39 +1,78 @@
-import InputError from '@/Components/InputError';
-import InputLabel from '@/Components/InputLabel';
-import PrimaryButton from '@/Components/PrimaryButton';
-import TextInput from '@/Components/TextInput';
-import { Transition } from '@headlessui/react';
+import { avisar } from '@/Components/Avisos/avisos';
+import {
+    Bloque,
+    BotonGuardar,
+    Campo,
+    clasesCampo,
+} from '@/Components/Formulario';
+import ReglasContrasena from '@/Components/ReglasContrasena';
+import {
+    contrasenaValida,
+    MENSAJES,
+    useValidacion,
+} from '@/utils/validaciones';
 import { useForm } from '@inertiajs/react';
+import { ShieldCheck } from 'lucide-react';
 import { FormEventHandler, useRef } from 'react';
 
-export default function UpdatePasswordForm({
-    className = '',
-}: {
-    className?: string;
-}) {
+export default function UpdatePasswordForm() {
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
 
-    const {
-        data,
-        setData,
+    const { data, setData, errors, put, reset, processing, clearErrors } =
+        useForm({
+            current_password: '',
+            password: '',
+            password_confirmation: '',
+        });
+
+    // Validación en vivo (KAN-313). La contraseña actual solo la puede
+    // confirmar el servidor: acá solo se pide que no esté vacía.
+    type Clave = 'current_password' | 'password' | 'password_confirmation';
+    const { estado, error, tocar, todoValido } = useValidacion<Clave>(
+        {
+            current_password: {
+                valor: data.current_password,
+                valido: data.current_password !== '',
+                mensaje: MENSAJES.requerido,
+            },
+            password: {
+                valor: data.password,
+                valido: contrasenaValida(data.password),
+                mensaje: MENSAJES.contrasena,
+            },
+            password_confirmation: {
+                valor: data.password_confirmation,
+                valido:
+                    data.password_confirmation !== '' &&
+                    data.password_confirmation === data.password,
+                mensaje:
+                    data.password_confirmation === ''
+                        ? MENSAJES.repetir
+                        : MENSAJES.confirmacion,
+            },
+        },
         errors,
-        put,
-        reset,
-        processing,
-        recentlySuccessful,
-    } = useForm({
-        current_password: '',
-        password: '',
-        password_confirmation: '',
-    });
+    );
+    const cambiar = (campo: Clave, valor: string) => {
+        setData(campo, valor);
+        if (errors[campo]) clearErrors(campo);
+    };
+    // La contraseña actual no se pinta de verde: que no esté vacía no
+    // significa que sea la correcta.
+    const estadoActual =
+        estado('current_password') === 'error' ? 'error' : null;
 
     const updatePassword: FormEventHandler = (e) => {
         e.preventDefault();
+        if (!todoValido()) return;
 
         put(route('password.update'), {
             preserveScroll: true,
-            onSuccess: () => reset(),
+            onSuccess: () => {
+                reset();
+                avisar('exito', 'Cambiaste tu contraseña.');
+            },
             onError: (errors) => {
                 if (errors.password) {
                     reset('password', 'password_confirmation');
@@ -49,96 +88,94 @@ export default function UpdatePasswordForm({
     };
 
     return (
-        <section className={className}>
-            <header>
-                <h2 className="text-lg font-medium text-gray-900">
-                    Update Password
-                </h2>
-
-                <p className="mt-1 text-sm text-gray-600">
-                    Ensure your account is using a long, random password to stay
-                    secure.
-                </p>
-            </header>
-
-            <form onSubmit={updatePassword} className="mt-6 space-y-6">
-                <div>
-                    <InputLabel
-                        htmlFor="current_password"
-                        value="Current Password"
-                    />
-
-                    <TextInput
+        <Bloque
+            Icono={ShieldCheck}
+            titulo="Cambiar contraseña"
+            descripcion="Usá una contraseña larga y difícil de adivinar para mantener tu cuenta segura."
+        >
+            <form onSubmit={updatePassword} noValidate className="space-y-4">
+                <Campo
+                    id="current_password"
+                    etiqueta="Contraseña actual"
+                    error={error('current_password')}
+                >
+                    <input
                         id="current_password"
                         ref={currentPasswordInput}
                         value={data.current_password}
                         onChange={(e) =>
-                            setData('current_password', e.target.value)
+                            cambiar('current_password', e.target.value)
                         }
+                        onBlur={() => tocar('current_password')}
                         type="password"
-                        className="mt-1 block w-full"
                         autoComplete="current-password"
+                        aria-invalid={estadoActual === 'error' || undefined}
+                        aria-describedby="current_password-error"
+                        className={clasesCampo(estadoActual)}
                     />
+                </Campo>
 
-                    <InputError
-                        message={errors.current_password}
-                        className="mt-2"
-                    />
-                </div>
-
-                <div>
-                    <InputLabel htmlFor="password" value="New Password" />
-
-                    <TextInput
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Campo
                         id="password"
-                        ref={passwordInput}
-                        value={data.password}
-                        onChange={(e) => setData('password', e.target.value)}
-                        type="password"
-                        className="mt-1 block w-full"
-                        autoComplete="new-password"
-                    />
-
-                    <InputError message={errors.password} className="mt-2" />
-                </div>
-
-                <div>
-                    <InputLabel
-                        htmlFor="password_confirmation"
-                        value="Confirm Password"
-                    />
-
-                    <TextInput
-                        id="password_confirmation"
-                        value={data.password_confirmation}
-                        onChange={(e) =>
-                            setData('password_confirmation', e.target.value)
-                        }
-                        type="password"
-                        className="mt-1 block w-full"
-                        autoComplete="new-password"
-                    />
-
-                    <InputError
-                        message={errors.password_confirmation}
-                        className="mt-2"
-                    />
-                </div>
-
-                <div className="flex items-center gap-4">
-                    <PrimaryButton disabled={processing}>Save</PrimaryButton>
-
-                    <Transition
-                        show={recentlySuccessful}
-                        enter="transition ease-in-out"
-                        enterFrom="opacity-0"
-                        leave="transition ease-in-out"
-                        leaveTo="opacity-0"
+                        etiqueta="Contraseña nueva"
+                        error={error('password')}
                     >
-                        <p className="text-sm text-gray-600">Saved.</p>
-                    </Transition>
+                        <input
+                            id="password"
+                            ref={passwordInput}
+                            value={data.password}
+                            onChange={(e) =>
+                                cambiar('password', e.target.value)
+                            }
+                            onBlur={() => tocar('password')}
+                            type="password"
+                            autoComplete="new-password"
+                            aria-invalid={
+                                estado('password') === 'error' || undefined
+                            }
+                            aria-describedby="reglas-contrasena-perfil password-error"
+                            className={clasesCampo(estado('password'))}
+                        />
+                    </Campo>
+
+                    <Campo
+                        id="password_confirmation"
+                        etiqueta="Repetí la contraseña nueva"
+                        error={error('password_confirmation')}
+                    >
+                        <input
+                            id="password_confirmation"
+                            value={data.password_confirmation}
+                            onChange={(e) =>
+                                cambiar('password_confirmation', e.target.value)
+                            }
+                            onBlur={() => tocar('password_confirmation')}
+                            type="password"
+                            autoComplete="new-password"
+                            aria-invalid={
+                                estado('password_confirmation') === 'error' ||
+                                undefined
+                            }
+                            aria-describedby="password_confirmation-error"
+                            className={clasesCampo(
+                                estado('password_confirmation'),
+                            )}
+                        />
+                    </Campo>
+                </div>
+
+                {/* Reglas y fortaleza de la contraseña nueva (KAN-313). */}
+                <div id="reglas-contrasena-perfil">
+                    <ReglasContrasena contrasena={data.password} />
+                </div>
+
+                <div className="flex justify-end pt-1">
+                    <BotonGuardar disabled={processing}>
+                        Cambiar contraseña
+                    </BotonGuardar>
                 </div>
             </form>
-        </section>
+        </Bloque>
     );
 }

@@ -1,0 +1,472 @@
+import 'package:agroconnect/models/usuario.dart';
+import 'package:agroconnect/screens/auth/login_screen.dart';
+import 'package:agroconnect/screens/favoritos/favoritos_screen.dart';
+import 'package:agroconnect/screens/marketplace/home_screen.dart';
+import 'package:agroconnect/screens/publicaciones/publicacion_detail_screen.dart';
+import 'package:agroconnect/services/api_client.dart';
+import 'package:agroconnect/services/auth_service.dart';
+import 'package:agroconnect/services/publicaciones_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/app_de_prueba.dart';
+import '../support/tokens_en_memoria.dart';
+
+const _productor = Usuario(
+  id: 2,
+  nombre: 'Juana Pérez',
+  email: 'juana@ejemplo.com',
+  rol: Roles.productor,
+);
+const _comprador = Usuario(
+  id: 4,
+  nombre: 'Carlos Gómez',
+  email: 'carlos@ejemplo.com',
+  rol: Roles.comprador,
+);
+
+Map<String, dynamic> _pub(int id, String titulo, int categoriaId) => {
+  'id': id,
+  'titulo': titulo,
+  'descripcion': '',
+  'precio': '1500.00',
+  'unidad': 'kg',
+  'stock': 10,
+  'usuario': {'id': 9, 'name': 'Don Ramón', 'socio_validado': id == 1},
+  'categoria': {
+    'id': categoriaId,
+    'nombre': categoriaId == 1 ? 'Verduras' : 'Frutas',
+  },
+  'fotos': [],
+};
+
+/// Servidor falso con lo que pide el inicio. El listado pagina de a
+/// [porPagina] y busca con `q` como la API (KAN-309); [extras] suma
+/// publicaciones para tener varias páginas. [demoraPorBusqueda] hace que la
+/// respuesta de una búsqueda tarde (para probar respuestas desordenadas).
+({ApiClient api, List<http.Request> pedidos}) _servidor({
+  bool sugeridasFallan = false,
+  bool listadoFalla = false,
+  int extras = 0,
+  int porPagina = 12,
+  Map<String, Duration> demoraPorBusqueda = const {},
+}) {
+  final pedidos = <http.Request>[];
+  final cliente = MockClient((pedido) async {
+    pedidos.add(pedido);
+    final ruta = pedido.url.path;
+    if (ruta.endsWith('/publicaciones/sugeridas')) {
+      return sugeridasFallan
+          ? json({'message': 'Server Error'}, 500)
+          : json({
+              'data': [_pub(7, 'Miel de monte', 2)],
+            });
+    }
+    final detalle = RegExp(r'/publicaciones/(\d+)$').firstMatch(ruta);
+    if (detalle != null) {
+      return json({
+        'data': {
+          ..._pub(int.parse(detalle.group(1)!), 'Zapallo criollo', 1),
+          'descripcion': 'Zapallos de la chacra.',
+          'resenas': [],
+        },
+      });
+    }
+    if (ruta.endsWith('/publicaciones')) {
+      if (listadoFalla) throw http.ClientException('Connection refused');
+      final params = pedido.url.queryParameters;
+      final q = (params['q'] ?? '').toLowerCase();
+      final demora = demoraPorBusqueda[q];
+      if (demora != null) await Future<void>.delayed(demora);
+
+      final todas = [
+        _pub(1, 'Zapallo criollo', 1),
+        _pub(2, 'Tomate perita', 1),
+        _pub(3, 'Naranja de jugo', 2),
+        for (var i = 0; i < extras; i++) _pub(100 + i, 'Producto ${i + 1}', 1),
+      ];
+      int categoriaDe(Map<String, dynamic> p) =>
+          (p['categoria'] as Map)['id'] as int;
+      final filtradas = todas.where((p) {
+        final enCategoria =
+            params['categoria_id'] == null ||
+            '${categoriaDe(p)}' == params['categoria_id'];
+        final coincide = (p['titulo'] as String).toLowerCase().contains(q);
+        return enCategoria && coincide;
+      }).toList();
+
+      final pagina = int.parse(params['page'] ?? '1');
+      final ultima = filtradas.isEmpty
+          ? 1
+          : ((filtradas.length - 1) ~/ porPagina) + 1;
+      return json({
+        'data': filtradas
+            .skip((pagina - 1) * porPagina)
+            .take(porPagina)
+            .toList(),
+        'meta': {
+          'current_page': pagina,
+          'last_page': ultima,
+          'per_page': porPagina,
+          'total': filtradas.length,
+        },
+        'categorias': [
+          {
+            'id': 1,
+            'nombre': 'Verduras',
+            'publicaciones_count': todas
+                .where((p) => categoriaDe(p) == 1)
+                .length,
+          },
+          {
+            'id': 2,
+            'nombre': 'Frutas',
+            'publicaciones_count': todas
+                .where((p) => categoriaDe(p) == 2)
+                .length,
+          },
+        ],
+      });
+    }
+    if (ruta.endsWith('/categorias')) {
+      return json({
+        'data': [
+          {'id': 1, 'nombre': 'Verduras'},
+          {'id': 2, 'nombre': 'Frutas'},
+        ],
+      });
+    }
+    if (ruta.endsWith('/plan-nutrir/demanda')) {
+      return json({
+        'data': [
+          {
+            'producto': 'Cebolla',
+            'cantidad': 800,
+            'unidad': 'kg',
+            'categoria': {'id': 1, 'nombre': 'Verduras'},
+          },
+        ],
+      });
+    }
+    if (ruta.endsWith('/logout')) return http.Response('', 204);
+    return json({'message': 'No encontrado'}, 404);
+  });
+  return (
+    api: ApiClient(
+      cliente: cliente,
+      tokens: TokensEnMemoria('1|abc'),
+      baseUrl: 'http://api.test/api',
+    ),
+    pedidos: pedidos,
+  );
+}
+
+Widget _inicio(Usuario usuario, ApiClient api) => app(
+  HomeScreen(
+    usuario: usuario,
+    auth: AuthService(api: api),
+    servicio: PublicacionesService(api: api),
+  ),
+);
+
+/// La lista principal del inicio (también hay filas que se deslizan de costado).
+final _principal = find.byType(Scrollable).first;
+
+/// Deja pasar la espera de la búsqueda (400 ms) y que termine de cargar.
+Future<void> esperarBusqueda(WidgetTester tester) async {
+  await tester.pump(esperaBusqueda);
+  await tester.pumpAndSettle();
+}
+
+/// Cantidad de pedidos al listado (sin contar sugeridos ni el detalle).
+int pedidosAlListado(List<http.Request> pedidos) =>
+    pedidos.where((p) => p.url.path.endsWith('/publicaciones')).length;
+
+void main() {
+  testWidgets('saludo, categorías, Plan Nutrir y catálogo del productor', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor();
+    await tester.pumpWidget(_inicio(_productor, s.api));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining(', Juana'), findsOneWidget);
+    expect(
+      find.textContaining('Mirá cómo van tus publicaciones'),
+      findsOneWidget,
+    );
+    expect(find.text('Verduras'), findsWidgets);
+    expect(find.text('Este mes el Plan Nutrir necesita…'), findsOneWidget);
+    expect(find.text('800 kg'), findsOneWidget);
+    expect(find.text('Sugeridos para vos'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Zapallo criollo'),
+      300,
+      scrollable: _principal,
+    );
+    expect(find.text('3 publicaciones'), findsOneWidget);
+    expect(
+      find.textContaining(r'$ 1.500,00 / kg', findRichText: true),
+      findsWidgets,
+    );
+  });
+
+  testWidgets('el comprador no ve el Plan Nutrir y no se lo pide a la API', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor();
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Encontrá productos frescos'), findsOneWidget);
+    expect(find.text('Este mes el Plan Nutrir necesita…'), findsNothing);
+    expect(
+      s.pedidos.where((p) => p.url.path.endsWith('/plan-nutrir/demanda')),
+      isEmpty,
+    );
+  });
+
+  testWidgets('si sugeridos falla (hoy da 500), la sección no aparece', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor(sugeridasFallan: true);
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sugeridos para vos'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Zapallo criollo'),
+      300,
+      scrollable: _principal,
+    );
+  });
+
+  testWidgets('tocar una categoría filtra el catálogo con la API', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor();
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Frutas')));
+    await tester.pumpAndSettle();
+
+    expect(s.pedidos.last.url.queryParameters['categoria_id'], '2');
+    await tester.scrollUntilVisible(
+      find.text('Naranja de jugo'),
+      300,
+      scrollable: _principal,
+    );
+    expect(find.text('Zapallo criollo'), findsNothing);
+    expect(find.text('1 publicación'), findsOneWidget);
+  });
+
+  testWidgets('el buscador filtra lo cargado y avisa si no hay nada', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor();
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'tomate');
+    await esperarBusqueda(tester);
+    await tester.scrollUntilVisible(
+      find.text('Tomate perita'),
+      300,
+      scrollable: _principal,
+    );
+    expect(find.text('Zapallo criollo'), findsNothing);
+    // Buscando, no se muestran los sugeridos.
+    expect(find.text('Sugeridos para vos'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'palta');
+    await esperarBusqueda(tester);
+    await tester.scrollUntilVisible(
+      find.text('No encontramos publicaciones con “palta”.'),
+      300,
+      scrollable: _principal,
+    );
+  });
+
+  testWidgets('sin conexión muestra el error y deja reintentar', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor(listadoFalla: true);
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Reintentar'),
+      300,
+      scrollable: _principal,
+    );
+    expect(
+      find.text('No pudimos conectarnos. Revisá tu conexión y probá de nuevo.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('cerrar sesión desde el menú de la cuenta vuelve al login', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor();
+    await tester.pumpWidget(_inicio(_productor, s.api));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Tu cuenta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(s.pedidos.last.url.path, endsWith('/logout'));
+  });
+
+  testWidgets('"Mis favoritos" se abre desde el menú de la cuenta', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor();
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Tu cuenta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mis favoritos'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FavoritosScreen), findsOneWidget);
+    expect(s.pedidos.last.url.path, endsWith('/favoritos'));
+  });
+
+  testWidgets('tocar una publicación abre su detalle', (tester) async {
+    comoCelular(tester);
+    final s = _servidor();
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Zapallo criollo'),
+      300,
+      scrollable: _principal,
+    );
+    // Un poco más, para que la tarjeta quede entera en la pantalla.
+    await tester.drag(_principal, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zapallo criollo'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PublicacionDetailScreen), findsOneWidget);
+    expect(find.text('Zapallos de la chacra.'), findsOneWidget);
+    expect(
+      s.pedidos.map((p) => p.url.path),
+      contains(endsWith('/publicaciones/1')),
+    );
+  });
+
+  testWidgets('el total y la cantidad por categoría vienen de la API', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor(extras: 20);
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel('Verduras, 22 productos'), findsOneWidget);
+    expect(find.bySemanticsLabel('Frutas, 1 producto'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('23 publicaciones'),
+      300,
+      scrollable: _principal,
+    );
+  });
+
+  testWidgets('al bajar carga la página siguiente y avisa al final', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor(extras: 20); // 23 publicaciones: 2 páginas de 12
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+    expect(
+      s.pedidos.where((p) => p.url.queryParameters['page'] == '2'),
+      isEmpty,
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Estas son todas las publicaciones.'),
+      500,
+      scrollable: _principal,
+    );
+
+    expect(
+      s.pedidos.where((p) => p.url.queryParameters['page'] == '2').length,
+      1,
+    );
+    // La última de la página 2 está, y no se pidió una página 3.
+    expect(find.text('Producto 20'), findsOneWidget);
+    expect(
+      s.pedidos.where((p) => p.url.queryParameters['page'] == '3'),
+      isEmpty,
+    );
+  });
+
+  testWidgets('busca en el servidor una sola vez, al dejar de escribir', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor();
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+    final antes = pedidosAlListado(s.pedidos);
+
+    // Escribe de a poco, sin pausas de 400 ms entre letra y letra.
+    for (final texto in ['t', 'to', 'tom', 'toma', 'tomate']) {
+      await tester.enterText(find.byType(TextField), texto);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await esperarBusqueda(tester);
+
+    expect(pedidosAlListado(s.pedidos), antes + 1);
+    expect(s.pedidos.last.url.queryParameters['q'], 'tomate');
+  });
+
+  testWidgets('si una búsqueda vieja responde tarde, no pisa a la nueva', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    final s = _servidor(
+      demoraPorBusqueda: {'naranja': const Duration(seconds: 2)},
+    );
+    await tester.pumpWidget(_inicio(_comprador, s.api));
+    await tester.pumpAndSettle();
+
+    // "naranja" tarda en responder; mientras tanto se busca "tomate".
+    await tester.enterText(find.byType(TextField), 'naranja');
+    await tester.pump(esperaBusqueda);
+    await tester.enterText(find.byType(TextField), 'tomate');
+    await tester.pump(esperaBusqueda);
+    await tester.pump();
+
+    // Llega tarde la respuesta de "naranja": se descarta.
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Tomate perita'),
+      300,
+      scrollable: _principal,
+    );
+    expect(find.text('Naranja de jugo'), findsNothing);
+  });
+}

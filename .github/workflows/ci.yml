@@ -25,7 +25,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
 
       - name: Copy .env
@@ -51,6 +51,9 @@ jobs:
       - name: Run migrations
         run: php artisan migrate --force
 
+      - name: Security audit (Composer)
+        run: composer audit --no-interaction
+
       - name: Check code style (Pint)
         run: ./vendor/bin/pint --test
 
@@ -68,7 +71,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
 
       - name: Install npm dependencies

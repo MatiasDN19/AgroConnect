@@ -7,7 +7,8 @@ Marketplace agro para el **Consorcio Productivo de Laguna Naineck**. Trabajo Fin
 ## Stack
 
 - **Backend:** Laravel 13 (PHP 8.3+)
-- **Frontend:** React 18 + TypeScript, integrado vía [Inertia.js](https://inertiajs.com) (sin API REST separada)
+- **Frontend web:** React 18 + TypeScript, integrado vía [Inertia.js](https://inertiajs.com)
+- **App móvil:** [Flutter](https://flutter.dev) en `mobile/`, que consume la API REST de `routes/api.php` con tokens de Sanctum
 - **Autenticación:** Laravel Breeze (stack React)
 - **Base de datos:** MySQL 8 (vía Docker, con Laravel Sail)
 - **Testing:** [Pest](https://pestphp.com) (backend)
@@ -41,7 +42,10 @@ composer install
 # 5. Migrar y cargar datos de ejemplo (categorías + usuarios de prueba)
 ./vendor/bin/sail artisan migrate --seed
 
-# 6. Dependencias de JS y build del frontend
+# 6. Enlazar el almacenamiento público (sin esto no se ven las fotos de las publicaciones)
+./vendor/bin/sail artisan storage:link
+
+# 7. Dependencias de JS y build del frontend
 ./vendor/bin/sail npm install
 ./vendor/bin/sail npm run dev
 ```
@@ -56,6 +60,14 @@ La app queda disponible en **http://localhost**.
 |---|---|---|
 | Admin | `admin@agroconnect.test` | `password` |
 | Productor | `productor@agroconnect.test` | `password` |
+
+### Datos de demostración para presentaciones (DemoSeeder)
+
+Para poblar la base de datos con un conjunto completo y realista de productores de Laguna Naineck (validados y no validados), compradores, publicaciones con variedad de estados, reseñas, favoritos y solicitudes de compra para demostraciones o presentaciones del TFI:
+
+```bash
+./vendor/bin/sail artisan db:seed --class=DemoSeeder
+```
 
 ## Comandos del día a día
 
@@ -98,6 +110,10 @@ sail artisan test
 ```
 
 Los tests viven en `tests/Feature/`, agrupados por tema (`Auth/`, `Policies/`, `Models/`). Usan `RefreshDatabase`, así que corren contra una base limpia cada vez — no hace falta preparar datos a mano salvo los que cada test necesite.
+
+## App móvil (Flutter)
+
+La app vive en [`mobile/`](mobile/) y usa la misma API que el backend expone en `routes/api.php`. El contrato completo de los 42 endpoints REST (rutas, parámetros, payloads, recursos JSON y códigos de error) está documentado en [`docs/api-rest.md`](docs/api-rest.md). Requisitos, cómo correrla en un celular con el Laravel local y la estructura de carpetas están en [`mobile/README.md`](mobile/README.md).
 
 ## Estado del proyecto
 

@@ -32,6 +32,7 @@ class UserFactory extends Factory
             'remember_token' => Str::random(10),
             'rol' => User::ROL_PRODUCTOR,
             'telefono' => fake()->phoneNumber(),
+            'notificar_por_mail' => true,
         ];
     }
 
@@ -52,6 +53,16 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'rol' => User::ROL_ADMIN,
+        ]);
+    }
+
+    /**
+     * Indicate that the user is inhabilitado.
+     */
+    public function inhabilitado(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'inhabilitado' => true,
         ]);
     }
 }

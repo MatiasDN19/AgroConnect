@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Http\Requests\UpdateNumeroSocioRequest;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class ProfileController extends Controller
         return Inertia::render('Profile/Edit', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => session('status'),
+            'socio_validado' => (bool) $request->user()->socio_validado,
         ]);
     }
 
@@ -29,13 +31,7 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
-
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
-        }
-
-        $request->user()->save();
+        $request->user()->actualizarPerfil($request->validated());
 
         return Redirect::route('profile.edit');
     }
@@ -59,5 +55,15 @@ class ProfileController extends Controller
         $request->session()->regenerateToken();
 
         return Redirect::to('/');
+    }
+
+    /**
+     * Update the user's partner number and reset verification.
+     */
+    public function updateSocio(UpdateNumeroSocioRequest $request): RedirectResponse
+    {
+        $request->user()->solicitarValidacionSocio($request->validated('numero_socio'));
+
+        return Redirect::route('profile.edit')->with('status', 'socio-actualizado');
     }
 }
