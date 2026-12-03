@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\EliminarCuentaRequest;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Http\Requests\UpdateNumeroSocioRequest;
+use App\Services\CuentaService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,17 +41,19 @@ class ProfileController extends Controller
     /**
      * Delete the user's account.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(EliminarCuentaRequest $request, CuentaService $cuentaService): RedirectResponse
     {
-        $request->validate([
-            'password' => ['required', 'current_password'],
-        ]);
-
         $user = $request->user();
+
+        if ($cuentaService->esUltimoAdminActivo($user)) {
+            return back()->withErrors([
+                'password' => 'No podés eliminar tu cuenta porque sos el único administrador activo de la plataforma.',
+            ]);
+        }
 
         Auth::logout();
 
-        $user->delete();
+        $cuentaService->eliminarCuenta($user);
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

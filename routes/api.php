@@ -39,6 +39,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
         return response()->json((new UsuarioResource($request->user()))->resolve($request));
     });
+    Route::delete('/user', [CuentaController::class, 'eliminarCuenta'])->middleware('throttle:5,1');
 
     Route::get('/perfil', [PerfilController::class, 'show']);
     Route::patch('/perfil', [PerfilController::class, 'update']);

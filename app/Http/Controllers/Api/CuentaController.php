@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\EliminarCuentaRequest;
+use App\Services\CuentaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -78,6 +80,28 @@ class CuentaController extends Controller
 
         return response()->json([
             'message' => 'Contraseña actualizada correctamente.',
+        ]);
+    }
+
+    /**
+     * Elimina definitivamente la cuenta del usuario autenticado, borra sus datos
+     * y archivos asociados y revoca todos sus tokens de Sanctum.
+     */
+    public function eliminarCuenta(EliminarCuentaRequest $request, CuentaService $cuentaService): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($cuentaService->esUltimoAdminActivo($user)) {
+            return response()->json([
+                'message' => 'No podés eliminar tu cuenta porque sos el único administrador activo de la plataforma.',
+                'code' => 'ultimo_administrador',
+            ], 403);
+        }
+
+        $cuentaService->eliminarCuenta($user);
+
+        return response()->json([
+            'message' => 'Tu cuenta y todos tus datos fueron eliminados correctamente.',
         ]);
     }
 }
