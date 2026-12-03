@@ -99,6 +99,11 @@ Documentación técnica del contrato de la API REST expuesta en [`routes/api.php
   "distancia": 4.25,
   "distancia_km": 4.3,
   "es_favorito": true,
+  "mi_solicitud": {
+    "estado": "pendiente",
+    "created_at": "2026-11-19T11:00:00.000000Z"
+  },
+  "mi_denuncia": null,
   "puntuacion_promedio": 4.5,
   "usuario": {
     "id": 1,
@@ -133,6 +138,8 @@ Documentación técnica del contrato de la API REST expuesta en [`routes/api.php
   - `distancia`: aparece en `GET /api/publicaciones` cuando se envían `?lat=&lng=`.
   - `distancia_km`: aparece en `GET /api/publicaciones/{publicacion}` cuando tanto el usuario autenticado como el productor tienen `lat` y `lng` cargados.
   - `es_favorito`: aparece en el detalle `GET /api/publicaciones/{publicacion}` y en `GET /api/favoritos`.
+  - `mi_solicitud`: solo aparece en el detalle `GET /api/publicaciones/{publicacion}`; devuelve `{ "estado", "created_at" }` de la última solicitud de compra (`latest()->latest('id')`) del usuario autenticado sobre esa publicación, o `null` si no realizó ninguna.
+  - `mi_denuncia`: solo aparece en el detalle `GET /api/publicaciones/{publicacion}`; devuelve `{ "estado", "created_at" }` de la denuncia del usuario autenticado sobre esa publicación, o `null` si no la denunció.
   - `resenas`: se carga en el detalle `GET /api/publicaciones/{publicacion}`.
 
 ### 3.4 `ResenaResource`
@@ -531,7 +538,7 @@ Lista todas las publicaciones activas cuyo productor tiene `lat` y `lng` configu
   ```
 
 #### `GET /api/publicaciones/{publicacion}` (`auth:sanctum`)
-Devuelve el detalle completo de una publicación (incluyendo todas sus `fotos`, `resenas` con `usuario`, `categoria`, `es_favorito` y `distancia_km`). Si la publicación está `bloqueada` y quien consulta no es su dueño ni admin, responde `404`.
+Devuelve el detalle completo de una publicación (incluyendo todas sus `fotos`, `resenas` con `usuario`, `categoria`, `es_favorito`, `mi_solicitud`, `mi_denuncia` y `distancia_km`). Si la publicación está `bloqueada` y quien consulta no es su dueño ni admin, responde `404`.
 - **Respuesta `200 OK`:** `{"data": { ...PublicacionResource... }}`
 
 #### `GET /api/mis-publicaciones` (`auth:sanctum`, solo `productor` o `admin`)
