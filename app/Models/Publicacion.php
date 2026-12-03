@@ -45,6 +45,7 @@ class Publicacion extends Model
             'precio' => 'decimal:2',
             'stock' => 'integer',
             'bloqueada_at' => 'datetime',
+            'puntuacion_promedio' => 'float',
         ];
     }
 
@@ -103,7 +104,9 @@ class Publicacion extends Model
 
     public function puntuacionPromedio(): ?float
     {
-        return $this->resenas()->avg('puntuacion');
+        $promedio = $this->resenas()->avg('puntuacion');
+
+        return $promedio !== null ? (float) $promedio : null;
     }
 
     /**

@@ -31,6 +31,12 @@ class FavoritoController extends Controller
             ->latest('id')
             ->get();
 
+        $favoritos->each(function (Favorito $favorito): void {
+            if ($favorito->publicacion && $favorito->publicacion->puntuacion_promedio !== null) {
+                $favorito->publicacion->puntuacion_promedio = (float) $favorito->publicacion->puntuacion_promedio;
+            }
+        });
+
         return Inertia::render('Favoritos/Index', [
             'favoritos' => $favoritos,
         ]);

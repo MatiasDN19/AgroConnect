@@ -236,3 +236,25 @@ test('el listado de favoritos incluye solo la foto de portada, socio_validado, p
         ->where('favoritos.1.publicacion.puntuacion_promedio', null)
     );
 });
+
+test('puntuacion_promedio se serializa como float incluso cuando el motor de base de datos devuelve texto decimal como MySQL', function () {
+    $publicacion = Publicacion::factory()->create();
+
+    // MySQL devuelve AVG(puntuacion) como string DECIMAL (ej. '4.5000')
+    $publicacion->setRawAttributes([
+        ...$publicacion->getAttributes(),
+        'puntuacion_promedio' => '4.5000',
+    ], sync: true);
+
+    expect($publicacion->puntuacion_promedio)->toBeFloat()->toBe(4.5);
+    expect($publicacion->toArray()['puntuacion_promedio'])->toBeFloat()->toBe(4.5);
+
+    // Cuando no tiene reseñas sigue devolviendo null y no 0.0
+    $publicacion->setRawAttributes([
+        ...$publicacion->getAttributes(),
+        'puntuacion_promedio' => null,
+    ], sync: true);
+
+    expect($publicacion->puntuacion_promedio)->toBeNull();
+    expect($publicacion->toArray()['puntuacion_promedio'])->toBeNull();
+});
