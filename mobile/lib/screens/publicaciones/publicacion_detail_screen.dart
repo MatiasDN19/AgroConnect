@@ -17,6 +17,7 @@ import '../../widgets/auth/partes_auth.dart';
 import '../../widgets/aviso_verificar_email.dart';
 import '../../widgets/barra_compra.dart';
 import '../../widgets/boton_favorito.dart';
+import '../../widgets/hoja_denuncia.dart';
 import '../../widgets/hoja_solicitud_compra.dart';
 import '../../widgets/seccion_resenas.dart';
 import '../../widgets/whatsapp_button.dart';
@@ -25,11 +26,12 @@ import '../../widgets/whatsapp_button.dart';
 /// y el productor con su teléfono. Arranca mostrando lo que ya se sabía por
 /// la tarjeta del inicio y completa el resto cuando responde la API.
 ///
-/// Arriba a la derecha, el corazón para guardarla en favoritos (KAN-191).
+/// Arriba a la derecha, el corazón para guardarla en favoritos (KAN-191) y
+/// el menú ⋮ para denunciarla (KAN-133).
 /// Abajo, una barra fija para solicitar la compra (KAN-120).
 ///
-/// Se suman en sus tarjetas: denunciar (KAN-133), localidad y distancia
-/// (KAN-335) y cambiar el estado (KAN-107).
+/// Se suman en sus tarjetas: localidad y distancia (KAN-335) y cambiar el
+/// estado (KAN-107).
 class PublicacionDetailScreen extends StatefulWidget {
   const PublicacionDetailScreen({
     super.key,
@@ -86,6 +88,10 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
   SolicitudCompra? _miSolicitud;
   late final SolicitudesCompraService _solicitudes =
       widget.solicitudes ?? SolicitudesCompraService();
+
+  /// Si ya la denunció en esta visita. La API todavía no dice si había una
+  /// denuncia de antes (KAN-355): si la repite, el error lo explica.
+  bool _yaDenuncio = false;
 
   int? get _usuarioId => widget.usuario?.id;
 
@@ -200,30 +206,65 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
     );
   }
 
+  /// "Denunciar publicación" (KAN-133): como solicitar, primero el aviso si
+  /// falta verificar el email; si no, la hoja con el motivo.
+  Future<void> _denunciar() async {
+    if (!_emailVerificado) {
+      await _avisarVerificacion(accion: 'denunciar una publicación');
+      return;
+    }
+    final resultado = await mostrarHojaDenuncia(
+      context,
+      publicacionId: widget.id,
+      servicio: _servicio,
+    );
+    if (!mounted || resultado == null) return;
+    if (resultado.sinVerificar) {
+      setState(() => _emailVerificado = false);
+      await _avisarVerificacion(accion: 'denunciar una publicación');
+      return;
+    }
+    setState(() => _yaDenuncio = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Gracias. Un administrador va a revisar tu denuncia.'),
+      ),
+    );
+  }
+
+  /// Denuncia el que mira la publicación de otro: no el dueño ni el admin
+  /// (que modera desde su panel), como en la web.
+  bool _puedeDenunciar(Publicacion p) =>
+      _completa &&
+      widget.usuario != null &&
+      _usuarioId != p.productor.id &&
+      widget.usuario?.rol != Roles.admin;
+
   /// El aviso de verificar el email en una hoja; se cierra solo cuando
   /// "Ya lo verifiqué" confirma que está verificado.
-  Future<void> _avisarVerificacion() => showModalBottomSheet<void>(
-    context: context,
-    useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: Colors.white,
-    builder: (hoja) => Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        20 + MediaQuery.paddingOf(hoja).bottom,
-      ),
-      child: AvisoVerificarEmail(
-        accion: 'solicitar una compra',
-        auth: widget.auth,
-        alVerificar: () {
-          setState(() => _emailVerificado = true);
-          Navigator.of(hoja).pop();
-        },
-      ),
-    ),
-  );
+  Future<void> _avisarVerificacion({String accion = 'solicitar una compra'}) =>
+      showModalBottomSheet<void>(
+        context: context,
+        useSafeArea: true,
+        showDragHandle: true,
+        backgroundColor: Colors.white,
+        builder: (hoja) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            0,
+            20,
+            20 + MediaQuery.paddingOf(hoja).bottom,
+          ),
+          child: AvisoVerificarEmail(
+            accion: accion,
+            auth: widget.auth,
+            alVerificar: () {
+              setState(() => _emailVerificado = true);
+              Navigator.of(hoja).pop();
+            },
+          ),
+        ),
+      );
 
   /// La barra de compra, o null si no corresponde: al dueño y al admin no se
   /// les muestra; pausada o vendida, solo si ya había una solicitud (para
@@ -300,6 +341,14 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
                   child: BotonFavorito(
                     activo: _esFavorito!,
                     alTocar: _cambiarFavorito,
+                  ),
+                ),
+              if (_puedeDenunciar(p))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 8, 8, 8),
+                  child: _MenuMas(
+                    yaDenuncio: _yaDenuncio,
+                    alDenunciar: _denunciar,
                   ),
                 ),
             ],
@@ -462,6 +511,58 @@ class _BotonVolver extends StatelessWidget {
         icon: const Icon(LucideIcons.arrowLeft, size: 20),
         color: AppColors.tinta,
         onPressed: () => Navigator.of(context).maybePop(),
+      ),
+    );
+  }
+}
+
+/// El menú ⋮ de arriba (KAN-133), con el mismo círculo blanco que volver y
+/// el corazón para que se vea encima de la foto. Por ahora solo denunciar;
+/// después de denunciar queda la opción, deshabilitada, diciendo que ya está.
+class _MenuMas extends StatelessWidget {
+  const _MenuMas({required this.yaDenuncio, required this.alDenunciar});
+
+  final bool yaDenuncio;
+  final VoidCallback alDenunciar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: const CircleBorder(),
+      elevation: 1,
+      child: PopupMenuButton<void>(
+        tooltip: 'Más opciones',
+        icon: const Icon(
+          LucideIcons.ellipsisVertical,
+          size: 20,
+          color: AppColors.tinta,
+        ),
+        color: Colors.white,
+        position: PopupMenuPosition.under,
+        itemBuilder: (_) => [
+          PopupMenuItem<void>(
+            enabled: !yaDenuncio,
+            onTap: alDenunciar,
+            child: Row(
+              children: [
+                Icon(
+                  yaDenuncio ? LucideIcons.circleCheck : LucideIcons.flag,
+                  size: 18,
+                  color: yaDenuncio ? AppColors.exito : AppColors.error,
+                ),
+                const SizedBox(width: 12),
+                // Flexible: con la letra agrandada pasa a dos renglones en
+                // vez de salirse del menú.
+                Flexible(
+                  child: Text(
+                    yaDenuncio ? 'Ya la denunciaste' : 'Denunciar publicación',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

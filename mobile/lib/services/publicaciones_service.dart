@@ -64,6 +64,23 @@ class PublicacionesService {
     return Resena.fromJson(respuesta['data'] as Map<String, dynamic>);
   }
 
+  /// Denuncia la publicación (KAN-133). Si ya la denunció o es suya, la API
+  /// responde ErrorValidacion con el motivo en `publicacion`; sin el email
+  /// verificado, EmailSinVerificar.
+  Future<void> denunciar(
+    int publicacionId, {
+    required String motivo,
+    String descripcion = '',
+  }) async {
+    await _api.post(
+      '/publicaciones/$publicacionId/denuncias',
+      datos: {
+        'motivo': motivo,
+        if (descripcion.trim().isNotEmpty) 'descripcion': descripcion.trim(),
+      },
+    );
+  }
+
   /// "Mis favoritos" de quien entró (KAN-191), de a 12, de la publicación más
   /// nueva a la más vieja. Vienen todas, aunque estén pausadas o vendidas.
   Future<PaginaPublicaciones> favoritos({int pagina = 1}) async {
