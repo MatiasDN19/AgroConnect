@@ -73,6 +73,15 @@ class AuthService {
     }
   }
 
+  /// Elimina la cuenta y todos sus datos (KAN-366, endpoint de KAN-365).
+  /// Pide la contraseña actual: si es incorrecta, ErrorValidacion en
+  /// `password`; si es el único admin activo, SinPermiso. Si sale bien, el
+  /// servidor ya revocó el token, así que solo queda borrarlo del celular.
+  Future<void> eliminarCuenta({required String contrasena}) async {
+    await _api.delete('/user', datos: {'password': contrasena});
+    await _api.tokens.borrar();
+  }
+
   Future<Usuario> _guardarSesion(Map<String, dynamic> respuesta) async {
     await _api.tokens.guardar(respuesta['token'] as String);
     return Usuario.fromJson(respuesta['user'] as Map<String, dynamic>);

@@ -41,7 +41,10 @@ class ApiClient {
   Future<dynamic> patch(String ruta, {Object? datos}) =>
       _enviar('PATCH', ruta, datos: datos);
 
-  Future<dynamic> delete(String ruta) => _enviar('DELETE', ruta);
+  /// [datos] es opcional: la mayoría de los DELETE no llevan cuerpo, pero
+  /// eliminar la cuenta manda la contraseña para confirmar.
+  Future<dynamic> delete(String ruta, {Object? datos}) =>
+      _enviar('DELETE', ruta, datos: datos);
 
   Future<dynamic> _enviar(
     String metodo,
