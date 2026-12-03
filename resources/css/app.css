@@ -126,8 +126,29 @@
     }
 }
 
+/* Código del admin incorrecto (KAN-314): los casilleros tiemblan una vez de
+   costado, como cuando se niega con la cabeza. Corto y sin rebote infinito. */
+.temblar {
+    animation: temblar 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes temblar {
+    20%,
+    60% {
+        transform: translateX(-6px);
+    }
+    40%,
+    80% {
+        transform: translateX(6px);
+    }
+    100% {
+        transform: none;
+    }
+}
+
 /* Quien tiene activado "reducir movimiento" en su sistema ve todo sin animar. */
 @media (prefers-reduced-motion: reduce) {
+    .temblar,
     .globito-pop,
     .aparecer,
     .flotar,
