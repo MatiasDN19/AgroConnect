@@ -23,6 +23,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [LandingController::class, 'index'])->name('landing');
 
+// Cómo eliminar la cuenta (KAN-367): pública y sin login, porque Google Play
+// pide un link que funcione aunque la persona ya no pueda entrar.
+Route::inertia('/eliminar-cuenta', 'EliminarCuenta')->name('cuenta.eliminar');
+
 Route::middleware('auth')->group(function () {
     Route::get('/categorias/disponibles', [CategoriaController::class, 'listado'])->name('categorias.disponibles');
     Route::get('/categorias/{categoria}/precio-sugerido', [PublicacionController::class, 'precioSugerido'])->name('categorias.precio-sugerido');

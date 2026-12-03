@@ -69,7 +69,7 @@ export default function Pie() {
                             {SECCIONES.map((seccion) => (
                                 <li key={seccion.id}>
                                     <a
-                                        href={`#${seccion.id}`}
+                                        href={`/#${seccion.id}`}
                                         className={claseLink}
                                     >
                                         {seccion.texto}
@@ -107,6 +107,14 @@ export default function Pie() {
                                     className={claseLink}
                                 >
                                     Marketplace
+                                </Link>
+                            </li>
+                            <li>
+                                <Link
+                                    href={route('cuenta.eliminar')}
+                                    className={claseLink}
+                                >
+                                    Eliminar mi cuenta
                                 </Link>
                             </li>
                         </ul>
