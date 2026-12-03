@@ -102,12 +102,16 @@ export default function EliminarCuenta() {
                         </Tarjeta>
                         <Tarjeta icono={Smartphone} titulo="Desde la app">
                             <ol className="list-decimal space-y-1.5 ps-5">
-                                <li>Abrí la app de AgroConnect.</li>
                                 <li>
-                                    Entrá a tu <strong>perfil</strong>.
+                                    Abrí la app y tocá el círculo con tus
+                                    iniciales, arriba a la derecha.
                                 </li>
                                 <li>
-                                    Tocá <strong>Eliminar mi cuenta</strong>.
+                                    Elegí <strong>Mi perfil</strong>.
+                                </li>
+                                <li>
+                                    Al final, tocá{' '}
+                                    <strong>Eliminar mi cuenta</strong>.
                                 </li>
                                 <li>Confirmá con tu contraseña.</li>
                             </ol>
