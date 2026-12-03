@@ -9,11 +9,14 @@ use App\Models\CodigoVerificacion;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class AuthenticatedSessionController extends Controller
 {
@@ -40,18 +43,35 @@ class AuthenticatedSessionController extends Controller
         $user = Auth::user();
 
         if ($user && $user->esAdmin()) {
-            CodigoVerificacion::where('usuario_id', $user->id)->delete();
+            try {
+                DB::transaction(function () use ($user): void {
+                    CodigoVerificacion::where('usuario_id', $user->id)->delete();
 
-            $codigo = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+                    $codigo = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
-            CodigoVerificacion::create([
-                'usuario_id' => $user->id,
-                'codigo' => Hash::make($codigo),
-                'expira_at' => now()->addMinutes(10),
-                'intentos' => 0,
-            ]);
+                    CodigoVerificacion::create([
+                        'usuario_id' => $user->id,
+                        'codigo' => Hash::make($codigo),
+                        'expira_at' => now()->addMinutes(10),
+                        'intentos' => 0,
+                    ]);
 
-            Mail::to($user->email)->send(new CodigoVerificacionMail($codigo));
+                    Mail::to($user->email)->send(new CodigoVerificacionMail($codigo));
+                });
+            } catch (Throwable $e) {
+                Log::error('Error al enviar código de verificación 2FA al iniciar sesión.', [
+                    'usuario_id' => $user->id,
+                    'error' => $e->getMessage(),
+                ]);
+
+                Auth::guard('web')->logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return redirect()->route('login')->withErrors([
+                    'email' => 'No pudimos enviar el código de verificación a tu correo. Intentá nuevamente en unos minutos.',
+                ]);
+            }
 
             $request->session()->put('dos_pasos_pendiente', true);
 

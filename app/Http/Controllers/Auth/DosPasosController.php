@@ -7,11 +7,14 @@ use App\Mail\CodigoVerificacionMail;
 use App\Models\CodigoVerificacion;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class DosPasosController extends Controller
 {
@@ -100,18 +103,31 @@ class DosPasosController extends Controller
             return redirect()->route('publicaciones.index');
         }
 
-        CodigoVerificacion::where('usuario_id', $user->id)->delete();
+        try {
+            DB::transaction(function () use ($user): void {
+                CodigoVerificacion::where('usuario_id', $user->id)->delete();
 
-        $codigo = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+                $codigo = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
-        CodigoVerificacion::create([
-            'usuario_id' => $user->id,
-            'codigo' => Hash::make($codigo),
-            'expira_at' => now()->addMinutes(10),
-            'intentos' => 0,
-        ]);
+                CodigoVerificacion::create([
+                    'usuario_id' => $user->id,
+                    'codigo' => Hash::make($codigo),
+                    'expira_at' => now()->addMinutes(10),
+                    'intentos' => 0,
+                ]);
 
-        Mail::to($user->email)->send(new CodigoVerificacionMail($codigo));
+                Mail::to($user->email)->send(new CodigoVerificacionMail($codigo));
+            });
+        } catch (Throwable $e) {
+            Log::error('Error al reenviar código de verificación 2FA.', [
+                'usuario_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->withErrors([
+                'codigo' => 'No pudimos reenviar el código de verificación a tu correo. Intentá nuevamente en unos minutos.',
+            ]);
+        }
 
         return back()->with('status', 'codigo-enviado');
     }
