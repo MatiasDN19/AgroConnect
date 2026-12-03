@@ -73,6 +73,26 @@ class PublicacionController extends Controller
             $publicacion->es_favorito = $publicacion->favoritos()
                 ->where('usuario_id', $user->id)
                 ->exists();
+
+            $miSolicitud = $publicacion->solicitudesCompra()
+                ->where('usuario_id', $user->id)
+                ->latest()
+                ->latest('id')
+                ->first(['estado', 'created_at']);
+
+            $miDenuncia = $publicacion->denuncias()
+                ->where('usuario_id', $user->id)
+                ->first(['estado', 'created_at']);
+
+            $publicacion->setAttribute('mi_solicitud', $miSolicitud ? [
+                'estado' => $miSolicitud->estado,
+                'created_at' => $miSolicitud->created_at,
+            ] : null);
+
+            $publicacion->setAttribute('mi_denuncia', $miDenuncia ? [
+                'estado' => $miDenuncia->estado,
+                'created_at' => $miDenuncia->created_at,
+            ] : null);
         }
 
         $publicacion->distancia_km = $user?->distanciaKmHasta($publicacion->usuario);

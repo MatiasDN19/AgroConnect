@@ -2,6 +2,7 @@
 
 use App\Models\Categoria;
 use App\Models\Configuracion;
+use App\Models\Denuncia;
 use App\Models\Publicacion;
 use App\Models\ReferenciaMensual;
 use App\Models\Resena;
@@ -443,4 +444,80 @@ test('el endpoint api de publicaciones sugeridas devuelve publicaciones activas 
         ->assertJsonCount(2, 'data')
         ->assertJsonPath('data.0.id', $pubSocio->id)
         ->assertJsonPath('data.1.id', $pubNoSocio->id);
+});
+
+test('el detalle api devuelve mi_solicitud y mi_denuncia en null si el usuario no tiene y no los incluye en el listado', function () {
+    $comprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $otroComprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $publicacion = Publicacion::factory()->create(['estado' => Publicacion::ESTADO_ACTIVA]);
+
+    // Solicitud y denuncia de otro usuario no deben filtrarse al comprador actual
+    SolicitudCompra::create([
+        'publicacion_id' => $publicacion->id,
+        'usuario_id' => $otroComprador->id,
+        'cantidad' => 1,
+        'estado' => SolicitudCompra::ESTADO_PENDIENTE,
+    ]);
+    Denuncia::create([
+        'publicacion_id' => $publicacion->id,
+        'usuario_id' => $otroComprador->id,
+        'motivo' => 'Motivo ajeno',
+        'estado' => Denuncia::ESTADO_PENDIENTE,
+    ]);
+
+    Sanctum::actingAs($comprador);
+
+    // En el detalle aparecen explícitamente en null
+    $detalle = $this->getJson("/api/publicaciones/{$publicacion->id}");
+    $detalle->assertOk();
+    expect($detalle->json('data'))->toHaveKeys(['mi_solicitud', 'mi_denuncia']);
+    expect($detalle->json('data.mi_solicitud'))->toBeNull();
+    expect($detalle->json('data.mi_denuncia'))->toBeNull();
+
+    // En el listado no se exponen para no alterar la respuesta
+    $listado = $this->getJson('/api/publicaciones');
+    $listado->assertOk()
+        ->assertJsonMissingPath('data.0.mi_solicitud')
+        ->assertJsonMissingPath('data.0.mi_denuncia');
+});
+
+test('el detalle api devuelve la ultima solicitud de compra y la denuncia propias con solo estado y created_at', function () {
+    $comprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $publicacion = Publicacion::factory()->create(['estado' => Publicacion::ESTADO_ACTIVA]);
+
+    // Una solicitud rechazada más vieja y otra pendiente más reciente
+    SolicitudCompra::create([
+        'publicacion_id' => $publicacion->id,
+        'usuario_id' => $comprador->id,
+        'cantidad' => 1,
+        'estado' => SolicitudCompra::ESTADO_RECHAZADA,
+        'created_at' => now()->subDays(2),
+    ]);
+    SolicitudCompra::create([
+        'publicacion_id' => $publicacion->id,
+        'usuario_id' => $comprador->id,
+        'cantidad' => 2,
+        'estado' => SolicitudCompra::ESTADO_PENDIENTE,
+        'created_at' => now()->subHour(),
+    ]);
+
+    Denuncia::create([
+        'publicacion_id' => $publicacion->id,
+        'usuario_id' => $comprador->id,
+        'motivo' => 'Precio engañoso',
+        'descripcion' => 'No coincide con lo publicado',
+        'estado' => Denuncia::ESTADO_PENDIENTE,
+    ]);
+
+    Sanctum::actingAs($comprador);
+
+    $response = $this->getJson("/api/publicaciones/{$publicacion->id}");
+    $response->assertOk()
+        ->assertJsonPath('data.mi_solicitud.estado', SolicitudCompra::ESTADO_PENDIENTE)
+        ->assertJsonPath('data.mi_denuncia.estado', Denuncia::ESTADO_PENDIENTE);
+
+    expect(array_keys($response->json('data.mi_solicitud')))->toEqualCanonicalizing(['estado', 'created_at']);
+    expect(array_keys($response->json('data.mi_denuncia')))->toEqualCanonicalizing(['estado', 'created_at']);
+    expect($response->json('data.mi_solicitud.created_at'))->toBeString()->not->toBeEmpty();
+    expect($response->json('data.mi_denuncia.created_at'))->toBeString()->not->toBeEmpty();
 });
