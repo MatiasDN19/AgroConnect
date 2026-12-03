@@ -42,7 +42,7 @@ export default function Navegacion({ usuario }: { usuario: User | null }) {
                 {SECCIONES.map((seccion) => (
                     <a
                         key={seccion.id}
-                        href={`#${seccion.id}`}
+                        href={`/#${seccion.id}`}
                         className="hover:text-marca-azul"
                     >
                         {seccion.texto}

@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:agroconnect/screens/perfil/eliminar_cuenta_screen.dart';
+import 'package:agroconnect/screens/perfil/perfil_screen.dart';
 import 'package:agroconnect/models/usuario.dart';
 import 'package:agroconnect/screens/auth/login_screen.dart';
 import 'package:agroconnect/screens/favoritos/favoritos_screen.dart';
@@ -151,6 +155,12 @@ Map<String, dynamic> _pub(int id, String titulo, int categoriaId) => {
       });
     }
     if (ruta.endsWith('/logout')) return http.Response('', 204);
+    if (pedido.method == 'DELETE' && ruta.endsWith('/user')) {
+      return json({
+        'message':
+            'Tu cuenta y todos tus datos fueron eliminados correctamente.',
+      });
+    }
     return json({'message': 'No encontrado'}, 404);
   });
   return (
@@ -469,4 +479,48 @@ void main() {
     );
     expect(find.text('Naranja de jugo'), findsNothing);
   });
+
+  testWidgets(
+    '"Mi perfil" → eliminar la cuenta: la borra, avisa y vuelve al login',
+    (tester) async {
+      comoCelular(tester);
+      final s = _servidor();
+      await tester.pumpWidget(_inicio(_comprador, s.api));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Tu cuenta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mi perfil'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PerfilScreen), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Eliminar mi cuenta'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Eliminar mi cuenta'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EliminarCuentaScreen), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Eliminar mi cuenta definitivamente'),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.enterText(find.byType(TextField).last, 'secreta123');
+      await tester.tap(find.text('Eliminar mi cuenta definitivamente'));
+      await tester.pumpAndSettle();
+
+      final borrar = s.pedidos.lastWhere((p) => p.method == 'DELETE');
+      expect(borrar.url.path, endsWith('/user'));
+      expect(jsonDecode(borrar.body), {'password': 'secreta123'});
+      expect(await s.api.tokens.leer(), isNull);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(
+        find.text('Tu cuenta y tus datos fueron eliminados.'),
+        findsOneWidget,
+      );
+    },
+  );
 }

@@ -27,6 +27,7 @@ Documentación técnica del contrato de la API REST expuesta en [`routes/api.php
 | `401` | `token_social_invalido` | El token nativo de Google/Facebook es inválido, expiró, no tiene email verificado o la audiencia (`aud`) no coincide. | `{"message": "El token de Google es inválido o venció.", "code": "token_social_invalido"}` |
 | `403` | `cuenta_inhabilitada` | El usuario autenticado (o que intenta ingresar por red social) tiene la cuenta inhabilitada. | `{"message": "Tu cuenta fue inhabilitada.", "code": "cuenta_inhabilitada"}` |
 | `403` | `rol_ya_asignado` | El usuario intenta llamar a `POST /api/auth/rol` cuando `rol_pendiente` ya es `false`. | `{"message": "Tu cuenta ya tiene un rol asignado.", "code": "rol_ya_asignado"}` |
+| `403` | `ultimo_administrador` | El usuario intenta eliminar su cuenta por `DELETE /api/user` pero es el único administrador activo. | `{"message": "No podés eliminar tu cuenta porque sos el único administrador activo de la plataforma.", "code": "ultimo_administrador"}` |
 | `403` | *(sin `code`)* | Falla una Policy o Gate (ej. un comprador intenta crear una publicación o editar una ajena). | `{"message": "This action is unauthorized."}` |
 | `404` | *(sin `code`)* | Recurso inexistente, publicación bloqueada vista por un tercero, o perfil público de un usuario que no es productor activo. | `{"message": "No query results for model ..."}` |
 | `409` | `email_no_verificado` | El usuario autenticado no verificó su correo (`email_verified_at == null`) e intenta acceder a una ruta con middleware `verified`. | `{"message": "Tu correo electrónico no está verificado.", "code": "email_no_verificado"}` |
@@ -42,6 +43,7 @@ Documentación técnica del contrato de la API REST expuesta en [`routes/api.php
 | `api-social` | 10 req / min | `ip` | `POST /api/auth/{proveedor}` |
 | `api-recuperar-contrasena` | 5 req / min | `lower(email)\|ip` | `POST /api/contrasena/olvide` |
 | `envios` | 10 req / min | `user:{id}` o `ip` | Crear reseña, denuncia o solicitud de compra |
+| `throttle:5,1` | 5 req / min | usuario / IP | `DELETE /api/user` |
 | `throttle:1,1` | 1 req / min | usuario / IP | `POST /api/email/reenviar-verificacion` |
 | `throttle:6,1` | 6 req / min | usuario / IP | `POST /api/email/verification-notification` |
 
@@ -97,6 +99,11 @@ Documentación técnica del contrato de la API REST expuesta en [`routes/api.php
   "distancia": 4.25,
   "distancia_km": 4.3,
   "es_favorito": true,
+  "mi_solicitud": {
+    "estado": "pendiente",
+    "created_at": "2026-11-19T11:00:00.000000Z"
+  },
+  "mi_denuncia": null,
   "puntuacion_promedio": 4.5,
   "usuario": {
     "id": 1,
@@ -131,6 +138,8 @@ Documentación técnica del contrato de la API REST expuesta en [`routes/api.php
   - `distancia`: aparece en `GET /api/publicaciones` cuando se envían `?lat=&lng=`.
   - `distancia_km`: aparece en `GET /api/publicaciones/{publicacion}` cuando tanto el usuario autenticado como el productor tienen `lat` y `lng` cargados.
   - `es_favorito`: aparece en el detalle `GET /api/publicaciones/{publicacion}` y en `GET /api/favoritos`.
+  - `mi_solicitud`: solo aparece en el detalle `GET /api/publicaciones/{publicacion}`; devuelve `{ "estado", "created_at" }` de la última solicitud de compra (`latest()->latest('id')`) del usuario autenticado sobre esa publicación, o `null` si no realizó ninguna.
+  - `mi_denuncia`: solo aparece en el detalle `GET /api/publicaciones/{publicacion}`; devuelve `{ "estado", "created_at" }` de la denuncia del usuario autenticado sobre esa publicación, o `null` si no la denunció.
   - `resenas`: se carga en el detalle `GET /api/publicaciones/{publicacion}`.
 
 ### 3.4 `ResenaResource`
@@ -220,7 +229,7 @@ Documentación técnica del contrato de la API REST expuesta en [`routes/api.php
 
 ---
 
-## 4. Resumen de los 42 Endpoints
+## 4. Resumen de los 43 Endpoints
 
 | # | Método | Ruta | Auth | Extra Middleware | Descripción |
 |---|---|---|---|---|---|
@@ -236,36 +245,37 @@ Documentación técnica del contrato de la API REST expuesta en [`routes/api.php
 | 10 | `POST` | `/api/email/verification-notification` | `auth:sanctum` | `throttle:6,1` | Reenviar correo de verificación (alias Breeze) |
 | 11 | `PUT` | `/api/contrasena` | `auth:sanctum` | — | Cambiar contraseña (revoca otros tokens) |
 | 12 | `GET` | `/api/user` | `auth:sanctum` | — | Obtener usuario autenticado (objeto plano) |
-| 13 | `GET` | `/api/perfil` | `auth:sanctum` | — | Obtener perfil del usuario autenticado (`data`) |
-| 14 | `PATCH` | `/api/perfil` | `auth:sanctum` | — | Actualizar perfil, ubicación y preferencias |
-| 15 | `PATCH` | `/api/perfil/socio` | `auth:sanctum` | — | Solicitar validación de número de socio |
-| 16 | `GET` | `/api/publicaciones` | `auth:sanctum` | — | Listar publicaciones activas (filtros, cercanía, paginación) |
-| 17 | `GET` | `/api/publicaciones/sugeridas` | `auth:sanctum` | — | Listar publicaciones sugeridas para el usuario |
-| 18 | `GET` | `/api/publicaciones/mapa` | `auth:sanctum` | — | Listar publicaciones activas georreferenciadas |
-| 19 | `GET` | `/api/publicaciones/{publicacion}` | `auth:sanctum` | — | Detalle completo de una publicación |
-| 20 | `GET` | `/api/mis-publicaciones` | `auth:sanctum` | `can:create,Publicacion` | Publicaciones del productor autenticado + resumen |
-| 21 | `GET` | `/api/categorias/{categoria}/precio-sugerido` | `auth:sanctum` | — | Estadísticas de precio y referencias del Consorcio |
-| 22 | `GET` | `/api/productores/{usuario}` | `auth:sanctum` | — | Perfil público de un productor y sus publicaciones |
-| 23 | `POST` | `/api/publicaciones` | `auth:sanctum` | `verified` | Crear una publicación (soporta fotos multipart) |
-| 24 | `PUT` | `/api/publicaciones/{publicacion}` | `auth:sanctum` | `verified` | Editar publicación y gestionar sus fotos |
-| 25 | `PATCH` | `/api/publicaciones/{publicacion}/estado` | `auth:sanctum` | `verified` | Cambiar estado (`activa`, `pausada`, `vendida`) |
-| 26 | `GET` | `/api/favoritos` | `auth:sanctum` | — | Listar publicaciones favoritas del usuario |
-| 27 | `POST` | `/api/publicaciones/{publicacion}/favorito` | `auth:sanctum` | — | Marcar publicación como favorita (idempotente) |
-| 28 | `DELETE` | `/api/publicaciones/{publicacion}/favorito` | `auth:sanctum` | — | Quitar publicación de favoritos (idempotente) |
-| 29 | `GET` | `/api/publicaciones/{publicacion}/resenas` | `auth:sanctum` | — | Listar reseñas de una publicación |
-| 30 | `POST` | `/api/publicaciones/{publicacion}/resenas` | `auth:sanctum` | `verified`, `throttle:envios` | Crear reseña en una publicación |
-| 31 | `POST` | `/api/denuncias` | `auth:sanctum` | `verified`, `throttle:envios` | Denunciar una publicación enviando `publicacion_id` |
-| 32 | `POST` | `/api/publicaciones/{publicacion}/denuncias` | `auth:sanctum` | `verified`, `throttle:envios` | Denunciar la publicación indicada en la URL |
-| 33 | `POST` | `/api/publicaciones/{publicacion}/solicitudes-compra` | `auth:sanctum` | `verified`, `throttle:envios` | Crear solicitud de compra directa |
-| 34 | `GET` | `/api/solicitudes-compra/recibidas` | `auth:sanctum` | — | Solicitudes de compra recibidas por el productor |
-| 35 | `GET` | `/api/solicitudes-compra/enviadas` | `auth:sanctum` | — | Solicitudes de compra enviadas por el comprador |
-| 36 | `GET` | `/api/solicitudes-compra/pendientes/cantidad` | `auth:sanctum` | — | Contador de solicitudes pendientes del productor |
-| 37 | `PATCH` | `/api/solicitudes-compra/{solicitud}` | `auth:sanctum` | — | Aceptar o rechazar solicitud recibida |
-| 38 | `PATCH` | `/api/solicitudes-compra/{solicitud}/cancelar` | `auth:sanctum` | — | Cancelar solicitud pendiente enviada |
-| 39 | `GET` | `/api/alertas` | `auth:sanctum` | — | Listar notificaciones/alertas del usuario |
-| 40 | `PATCH` | `/api/alertas/leidas` | `auth:sanctum` | — | Marcar todas las alertas como leídas |
-| 41 | `PATCH` | `/api/alertas/{alerta}/leida` | `auth:sanctum` | — | Marcar una alerta específica como leída |
-| 42 | `POST` | `/api/push-token` | `auth:sanctum` | — | Registrar o actualizar el `fcm_token` del dispositivo |
+| 13 | `DELETE` | `/api/user` | `auth:sanctum` | `throttle:5,1` | Eliminar cuenta definitivamente y revocar tokens |
+| 14 | `GET` | `/api/perfil` | `auth:sanctum` | — | Obtener perfil del usuario autenticado (`data`) |
+| 15 | `PATCH` | `/api/perfil` | `auth:sanctum` | — | Actualizar perfil, ubicación y preferencias |
+| 16 | `PATCH` | `/api/perfil/socio` | `auth:sanctum` | — | Solicitar validación de número de socio |
+| 17 | `GET` | `/api/publicaciones` | `auth:sanctum` | — | Listar publicaciones activas (filtros, cercanía, paginación) |
+| 18 | `GET` | `/api/publicaciones/sugeridas` | `auth:sanctum` | — | Listar publicaciones sugeridas para el usuario |
+| 19 | `GET` | `/api/publicaciones/mapa` | `auth:sanctum` | — | Listar publicaciones activas georreferenciadas |
+| 20 | `GET` | `/api/publicaciones/{publicacion}` | `auth:sanctum` | — | Detalle completo de una publicación |
+| 21 | `GET` | `/api/mis-publicaciones` | `auth:sanctum` | `can:create,Publicacion` | Publicaciones del productor autenticado + resumen |
+| 22 | `GET` | `/api/categorias/{categoria}/precio-sugerido` | `auth:sanctum` | — | Estadísticas de precio y referencias del Consorcio |
+| 23 | `GET` | `/api/productores/{usuario}` | `auth:sanctum` | — | Perfil público de un productor y sus publicaciones |
+| 24 | `POST` | `/api/publicaciones` | `auth:sanctum` | `verified` | Crear una publicación (soporta fotos multipart) |
+| 25 | `PUT` | `/api/publicaciones/{publicacion}` | `auth:sanctum` | `verified` | Editar publicación y gestionar sus fotos |
+| 26 | `PATCH` | `/api/publicaciones/{publicacion}/estado` | `auth:sanctum` | `verified` | Cambiar estado (`activa`, `pausada`, `vendida`) |
+| 27 | `GET` | `/api/favoritos` | `auth:sanctum` | — | Listar publicaciones favoritas del usuario |
+| 28 | `POST` | `/api/publicaciones/{publicacion}/favorito` | `auth:sanctum` | — | Marcar publicación como favorita (idempotente) |
+| 29 | `DELETE` | `/api/publicaciones/{publicacion}/favorito` | `auth:sanctum` | — | Quitar publicación de favoritos (idempotente) |
+| 30 | `GET` | `/api/publicaciones/{publicacion}/resenas` | `auth:sanctum` | — | Listar reseñas de una publicación |
+| 31 | `POST` | `/api/publicaciones/{publicacion}/resenas` | `auth:sanctum` | `verified`, `throttle:envios` | Crear reseña en una publicación |
+| 32 | `POST` | `/api/denuncias` | `auth:sanctum` | `verified`, `throttle:envios` | Denunciar una publicación enviando `publicacion_id` |
+| 33 | `POST` | `/api/publicaciones/{publicacion}/denuncias` | `auth:sanctum` | `verified`, `throttle:envios` | Denunciar la publicación indicada en la URL |
+| 34 | `POST` | `/api/publicaciones/{publicacion}/solicitudes-compra` | `auth:sanctum` | `verified`, `throttle:envios` | Crear solicitud de compra directa |
+| 35 | `GET` | `/api/solicitudes-compra/recibidas` | `auth:sanctum` | — | Solicitudes de compra recibidas por el productor |
+| 36 | `GET` | `/api/solicitudes-compra/enviadas` | `auth:sanctum` | — | Solicitudes de compra enviadas por el comprador |
+| 37 | `GET` | `/api/solicitudes-compra/pendientes/cantidad` | `auth:sanctum` | — | Contador de solicitudes pendientes del productor |
+| 38 | `PATCH` | `/api/solicitudes-compra/{solicitud}` | `auth:sanctum` | — | Aceptar o rechazar solicitud recibida |
+| 39 | `PATCH` | `/api/solicitudes-compra/{solicitud}/cancelar` | `auth:sanctum` | — | Cancelar solicitud pendiente enviada |
+| 40 | `GET` | `/api/alertas` | `auth:sanctum` | — | Listar notificaciones/alertas del usuario |
+| 41 | `PATCH` | `/api/alertas/leidas` | `auth:sanctum` | — | Marcar todas las alertas como leídas |
+| 42 | `PATCH` | `/api/alertas/{alerta}/leida` | `auth:sanctum` | — | Marcar una alerta específica como leída |
+| 43 | `POST` | `/api/push-token` | `auth:sanctum` | — | Registrar o actualizar el `fcm_token` del dispositivo |
 
 ---
 
@@ -382,6 +392,26 @@ Actualiza la contraseña del usuario autenticado y **revoca todos los demás tok
     "message": "Contraseña actualizada correctamente."
   }
   ```
+
+#### `DELETE /api/user` (`auth:sanctum`, `throttle:5,1`)
+Elimina definitivamente la cuenta del usuario autenticado (`EliminarCuentaRequest` + `CuentaService::eliminarCuenta`).
+- **Body:**
+  - `password` (`string`, obligatorio, debe coincidir con la contraseña actual del usuario)
+- **Política de borrado de datos:**
+  - Revoca **todos** los tokens de Sanctum del usuario (dispositivo actual y otros) y limpia sus sesiones web y `password_reset_tokens`.
+  - Elimina definitivamente el usuario y, por cascada, sus `publicaciones` (junto con sus `publicacion_fotos` en BD y los archivos/carpetas físicos en `storage/app/public/publicaciones/{id}`), sus `favoritos`, `alertas`, `denuncias`, `cuentas_sociales` y `codigos_verificacion`.
+  - **Reseñas y solicitudes ya hechas:** se eliminan definitivamente tanto las escritas/enviadas por el usuario como las recibidas en sus publicaciones (evitando datos personales residuales o referencias rotas; en alertas de terceros vinculadas a publicaciones borradas, `publicacion_id` pasa a `null`).
+- **Respuesta `200 OK`:**
+  ```json
+  {
+    "message": "Tu cuenta y todos tus datos fueron eliminados correctamente."
+  }
+  ```
+- **Errores:**
+  - `401` (`no_autenticado`) si no está autenticado.
+  - `403` (`ultimo_administrador`) si el usuario es el único administrador habilitado en la plataforma.
+  - `422` (`errors.password`) si falta la contraseña o es incorrecta.
+  - `429` (`demasiados_intentos`) si supera los 5 intentos por minuto.
 
 ---
 
@@ -508,7 +538,7 @@ Lista todas las publicaciones activas cuyo productor tiene `lat` y `lng` configu
   ```
 
 #### `GET /api/publicaciones/{publicacion}` (`auth:sanctum`)
-Devuelve el detalle completo de una publicación (incluyendo todas sus `fotos`, `resenas` con `usuario`, `categoria`, `es_favorito` y `distancia_km`). Si la publicación está `bloqueada` y quien consulta no es su dueño ni admin, responde `404`.
+Devuelve el detalle completo de una publicación (incluyendo todas sus `fotos`, `resenas` con `usuario`, `categoria`, `es_favorito`, `mi_solicitud`, `mi_denuncia` y `distancia_km`). Si la publicación está `bloqueada` y quien consulta no es su dueño ni admin, responde `404`.
 - **Respuesta `200 OK`:** `{"data": { ...PublicacionResource... }}`
 
 #### `GET /api/mis-publicaciones` (`auth:sanctum`, solo `productor` o `admin`)

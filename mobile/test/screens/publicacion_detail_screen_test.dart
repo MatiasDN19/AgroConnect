@@ -5,6 +5,7 @@ import 'package:agroconnect/models/publicacion.dart';
 import 'package:agroconnect/screens/publicaciones/publicacion_detail_screen.dart';
 import 'package:agroconnect/services/api_client.dart';
 import 'package:agroconnect/widgets/barra_compra.dart';
+import 'package:agroconnect/widgets/hoja_denuncia.dart';
 import 'package:agroconnect/widgets/hoja_solicitud_compra.dart';
 import 'package:agroconnect/services/publicaciones_service.dart';
 import 'package:agroconnect/services/auth_service.dart';
@@ -934,6 +935,207 @@ void main() {
       expect(find.text('Enviar solicitud'), findsNothing);
       expect(
         find.textContaining('Para solicitar una compra tenés que verificar'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('denunciar (KAN-133)', () {
+    /// Abre el detalle con un servidor que recibe denuncias. [alDenunciar]
+    /// reemplaza la respuesta del POST.
+    Future<List<http.Request>> abrir(
+      WidgetTester tester, {
+      int? usuarioId = 5,
+      String rol = Roles.comprador,
+      bool emailVerificado = true,
+      http.Response Function()? alDenunciar,
+    }) async {
+      comoCelular(tester);
+      final pedidos = <http.Request>[];
+      Future<http.Response> responder(http.Request pedido) async {
+        pedidos.add(pedido);
+        final ruta = pedido.url.path;
+        if (ruta.endsWith('/denuncias')) {
+          if (alDenunciar != null) return alDenunciar();
+          final cuerpo = jsonDecode(pedido.body) as Map<String, dynamic>;
+          return json({
+            'data': {
+              'id': 3,
+              'usuario_id': usuarioId,
+              'publicacion_id': 4,
+              'motivo': cuerpo['motivo'],
+              'descripcion': cuerpo['descripcion'],
+              'estado': 'pendiente',
+            },
+          }, 201);
+        }
+        if (ruta.endsWith('/resenas')) return json({'data': []});
+        return json({'data': _detalle()});
+      }
+
+      final api = ApiClient(
+        cliente: MockClient(responder),
+        tokens: TokensEnMemoria('1|abc'),
+        baseUrl: 'http://api.test/api',
+      );
+      await tester.pumpWidget(
+        app(
+          PublicacionDetailScreen(
+            id: 4,
+            usuario: usuarioDePrueba(
+              usuarioId,
+              rol: rol,
+              emailVerificado: emailVerificado,
+            ),
+            servicio: PublicacionesService(api: api),
+            auth: AuthService(api: api),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return pedidos;
+    }
+
+    Future<void> abrirHoja(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Más opciones'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Denunciar publicación'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> enviar(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('Enviar denuncia'));
+      await tester.tap(find.text('Enviar denuncia'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('elige un motivo, la manda y queda "ya la denunciaste"', (
+      tester,
+    ) async {
+      final pedidos = await abrir(tester);
+      await abrirHoja(tester);
+
+      expect(find.byType(HojaDenuncia), findsOneWidget);
+      for (final motivo in motivosDenuncia) {
+        expect(find.text(motivo), findsOneWidget);
+      }
+      await tester.tap(find.text('Precio abusivo'));
+      await tester.pump();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Detalles (opcional)'),
+        'Lo cobra el doble.',
+      );
+      await enviar(tester);
+
+      final envio = pedidos.lastWhere((p) => p.method == 'POST');
+      expect(envio.url.path, endsWith('/publicaciones/4/denuncias'));
+      expect(jsonDecode(envio.body), {
+        'motivo': 'Precio abusivo',
+        'descripcion': 'Lo cobra el doble.',
+      });
+      expect(find.byType(HojaDenuncia), findsNothing); // se cerró
+      expect(
+        find.text('Gracias. Un administrador va a revisar tu denuncia.'),
+        findsOneWidget,
+      );
+
+      // En el menú ya no se puede volver a denunciar.
+      await tester.tap(find.byTooltip('Más opciones'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ya la denunciaste'), findsOneWidget);
+      expect(find.text('Denunciar publicación'), findsNothing);
+    });
+
+    testWidgets('sin motivo no la manda', (tester) async {
+      final pedidos = await abrir(tester);
+      await abrirHoja(tester);
+      await enviar(tester);
+
+      expect(find.text('Elegí un motivo.'), findsOneWidget);
+      expect(pedidos.where((p) => p.method == 'POST'), isEmpty);
+    });
+
+    testWidgets('con "Otro" hay que contar qué pasa', (tester) async {
+      final pedidos = await abrir(tester);
+      await abrirHoja(tester);
+      await tester.tap(find.text('Otro'));
+      await tester.pump();
+
+      expect(find.text('Contanos qué pasa'), findsOneWidget);
+      await enviar(tester);
+      expect(
+        find.text('Contanos qué pasa con esta publicación.'),
+        findsOneWidget,
+      );
+      expect(pedidos.where((p) => p.method == 'POST'), isEmpty);
+    });
+
+    testWidgets('el error de la API ("ya la denunciaste") queda en la hoja', (
+      tester,
+    ) async {
+      await abrir(
+        tester,
+        alDenunciar: () => json({
+          'message': 'Ya denunciaste esta publicación.',
+          'errors': {
+            'publicacion': ['Ya denunciaste esta publicación.'],
+          },
+        }, 422),
+      );
+      await abrirHoja(tester);
+      await tester.tap(find.text('Posible estafa'));
+      await tester.pump();
+      await enviar(tester);
+
+      expect(find.byType(HojaDenuncia), findsOneWidget); // sigue abierta
+      expect(find.text('Ya denunciaste esta publicación.'), findsOneWidget);
+    });
+
+    testWidgets('el dueño no ve el menú', (tester) async {
+      await abrir(tester, usuarioId: 3); // el productor
+      expect(find.byTooltip('Más opciones'), findsNothing);
+    });
+
+    testWidgets('el admin tampoco (modera desde su panel)', (tester) async {
+      await abrir(tester, rol: Roles.admin);
+      expect(find.byTooltip('Más opciones'), findsNothing);
+    });
+
+    testWidgets('sin el email verificado, avisa en vez de abrir la hoja', (
+      tester,
+    ) async {
+      await abrir(tester, emailVerificado: false);
+      await abrirHoja(tester);
+
+      expect(find.byType(HojaDenuncia), findsNothing);
+      expect(
+        find.textContaining(
+          'Para denunciar una publicación tenés que verificar',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('si la API pide verificar (409), cierra la hoja y avisa', (
+      tester,
+    ) async {
+      await abrir(
+        tester,
+        alDenunciar: () => json({
+          'message': 'Tu correo electrónico no está verificado.',
+          'code': 'email_no_verificado',
+        }, 409),
+      );
+      await abrirHoja(tester);
+      await tester.tap(find.text('Posible estafa'));
+      await tester.pump();
+      await enviar(tester);
+
+      expect(find.byType(HojaDenuncia), findsNothing);
+      expect(
+        find.textContaining(
+          'Para denunciar una publicación tenés que verificar',
+        ),
         findsOneWidget,
       );
     });

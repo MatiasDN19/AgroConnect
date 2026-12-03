@@ -1,11 +1,33 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Firma de las versiones release para Google Play (KAN-368).
+// Los datos de la llave están en android/key.properties, que NO va al repo
+// (está en android/.gitignore, igual que los .jks). Formato:
+//   storeFile=C:/ruta/a/upload-keystore.jks
+//   storePassword=...
+//   keyAlias=upload
+//   keyPassword=...
+// Sin ese archivo (por ejemplo en la compu de otro integrante), el release
+// se firma con la llave de debug: sirve para probar con
+// `flutter run --release`, pero Google Play lo rechaza.
+val archivoFirma = rootProject.file("key.properties")
+val firma = Properties().apply {
+    if (archivoFirma.exists()) {
+        FileInputStream(archivoFirma).use { load(it) }
+    }
+}
+
 android {
-    namespace = "ar.agroconnect.agroconnect"
+    // Id definitivo: nuestro dominio (agroconecctapp.com.ar) al revés.
+    // No se puede cambiar después de la primera subida a Google Play.
+    namespace = "ar.com.agroconecctapp"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,8 +37,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "ar.agroconnect.agroconnect"
+        applicationId = "ar.com.agroconecctapp"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -29,11 +50,28 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (archivoFirma.exists()) {
+            create("release") {
+                storeFile = file(firma.getProperty("storeFile"))
+                storePassword = firma.getProperty("storePassword")
+                keyAlias = firma.getProperty("keyAlias")
+                keyPassword = firma.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (archivoFirma.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn(
+                    "AgroConnect: no hay android/key.properties; el release se " +
+                        "firma con la llave de debug (Google Play lo rechaza).",
+                )
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

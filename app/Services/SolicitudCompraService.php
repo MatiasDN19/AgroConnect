@@ -140,7 +140,7 @@ class SolicitudCompraService
         ]);
 
         if ($usuario->notificar_por_mail ?? true) {
-            Mail::to($usuario)->send(new NuevaAlertaMail($alerta));
+            Mail::to($usuario)->queue(new NuevaAlertaMail($alerta));
         }
 
         app(PushNotificationService::class)->sendPush($usuario, $alerta);

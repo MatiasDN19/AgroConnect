@@ -1605,6 +1605,20 @@ Guía:
 
 </details>
 
+<details>
+<summary>**KAN-373** [backend] — Backend: definir si un productor puede reseñar publicaciones de otros (ResenaPolicy vs documentación)</summary>
+
+La documentación de la API dice que el productor no puede reseñar, pero `ResenaPolicy` hoy se lo permite (solo bloquea reseñar la publicación propia y reseñar dos veces). La web y la app muestran el formulario según lo que permite la API, así que hoy un productor sí puede reseñar a otro.
+
+Decidir con el equipo cuál de las dos vale:
+
+* Si el productor **no** puede: ajustar `ResenaPolicy::create` (solo comprador), devolver el error correspondiente y agregar el test.
+* Si el productor **sí** puede (por ejemplo, porque también compra): corregir `docs/api-rest.md` y dejar un test que lo confirme.
+
+Avisar a frontend el resultado, por si hay que ocultar el formulario en la web o en la app.
+
+</details>
+
 ### KAN-21 — Ver las reseñas de una publicación
 
 > Como usuario, quiero ver las reseñas de una publicación, para evaluar la confiabilidad del productor antes de comprar.
@@ -3258,6 +3272,15 @@ Relacionada: KAN-188 (página "Mis favoritos"), KAN-247 (es_favorito).
 
 </details>
 
+<details>
+<summary>**KAN-371** [backend] — Tests: FavoritoTest falla con MySQL (promedio de reseñas como texto)</summary>
+
+En CI los tests corren con SQLite y pasan. Con MySQL (como en Sail y en producción), "el listado de favoritos incluye solo la foto de portada..." (`tests/Feature/FavoritoTest.php:230`) falla: `withAvg` devuelve `'4.5000'` (texto) y el test espera `4.5`. La web lo muestra bien porque `PublicacionCard` usa `Number()`.
+
+Arreglo sugerido: castear `puntuacion_promedio` a float en el `FavoritoController` web (como ya hace `PublicacionResource` en la API).
+
+</details>
+
 ---
 
 ## Epic: KAN-84 — Socios del Consorcio
@@ -4799,6 +4822,15 @@ Depende de: KAN-310 y KAN-338.
 
 </details>
 
+<details>
+<summary>**KAN-370** [backend] — Backend: migrar las notificaciones push a FCM HTTP v1</summary>
+
+`PushNotificationService` usa la API vieja de FCM (`fcm/send` con `FCM_SERVER_KEY`), que Google ya dio de baja: las push no llegan.
+
+Migrar a FCM HTTP v1 (`projects/{id}/messages:send`) con una cuenta de servicio de Firebase (el JSON va en el servidor, nunca en el repo). Actualizar el test con `Http::fake`. Para después de la defensa.
+
+</details>
+
 ---
 
 ### KAN-336 — Ver los precios de referencia del Consorcio y la demanda del Plan Nutrir
@@ -5606,3 +5638,120 @@ Depende de: KAN-302.
 
 ---
 
+### KAN-359 — Eliminar mi cuenta
+
+> Como usuario, quiero poder eliminar mi cuenta y mis datos desde la app o la web.
+>
+> Google Play lo exige para apps que permiten crear cuentas, incluyendo un link web para pedir la baja.
+
+<details>
+<summary>**KAN-365** [backend] — Backend API: eliminar mi cuenta (+ tests)</summary>
+
+Hoy eliminar la cuenta existe solo en la web (`DELETE /profile`). Hace falta el endpoint en la API (por ejemplo `DELETE /api/user`) que pida la contraseña, borre o anonimice los datos del usuario (publicaciones, fotos, favoritos, tokens) y revoque los tokens de Sanctum. Definir qué pasa con las reseñas y solicitudes ya hechas. Con feature tests.
+
+</details>
+
+<details>
+<summary>**KAN-366** [frontend] — Frontend Flutter: eliminar mi cuenta desde el perfil</summary>
+
+Opción en el perfil para eliminar la cuenta: aviso claro de qué se borra, confirmación con la contraseña, llamada a la API, cerrar sesión y volver al inicio. Depende del endpoint de backend.
+
+</details>
+
+<details>
+<summary>**KAN-367** [frontend] — Frontend Web: página pública para pedir la baja de la cuenta</summary>
+
+Google Play pide un link web donde se explique cómo eliminar la cuenta y los datos, accesible sin instalar la app. Página pública con los pasos (desde el perfil en la web o la app) y un contacto para pedirla si no se puede entrar. Link desde el pie de la web.
+
+</details>
+
+---
+
+## Epic: KAN-356 — Despliegue y publicación
+
+_Poner AgroConnect en producción para la defensa del 15/12/2026 (servidor, dominio, HTTPS, mails reales, backups) y publicar la app móvil en Google Play._
+
+### KAN-357 — Usar AgroConnect desde internet con dominio propio
+
+> Como usuario del Consorcio, quiero entrar a AgroConnect desde cualquier lugar con una dirección propia y segura (HTTPS), recibir los mails de verdad y saber que los datos tienen copia de seguridad.
+
+<details>
+<summary>**KAN-360** [infra] — Infra: servidor, dominio y HTTPS</summary>
+
+* Servidor DonWeb (Ubuntu 24.04): firewall, SSH solo con llave, actualizaciones automáticas, Nginx, PHP 8.3, MySQL 8.4, Node 24.
+* App desplegada desde `main`, con cola (systemd) y scheduler (cron).
+* Registrar el dominio, apuntar el DNS al servidor, certificado Let's Encrypt con renovación automática, redirección a HTTPS, `APP_URL` con https y cookies seguras.
+
+</details>
+
+<details>
+<summary>**KAN-361** [infra] — Infra: mails reales con Brevo</summary>
+
+* Cuenta de Brevo (plan gratis, 300 mails por día) con el mail del proyecto.
+* Verificar el dominio en Brevo (registros DNS SPF y DKIM) para que los mails no caigan en spam.
+* Configurar el SMTP en el `.env` del servidor (la clave nunca va al repo).
+* Probar: verificación de email, código del admin, solicitud de compra y reseña.
+
+</details>
+
+<details>
+<summary>**KAN-362** [infra] — Infra: backups y script de deploy</summary>
+
+* Backup diario a las 3:30 de la base y las fotos, con 14 días de retención.
+* Script de deploy en un comando (`scripts/deploy.sh`: git pull, composer, build, migrate, optimize, queue:restart).
+* Pendiente: copia de los backups fuera del servidor y prueba de restauración.
+
+</details>
+
+<details>
+<summary>**KAN-363** [backend] — Backend: comando para crear el primer admin</summary>
+
+En producción no se corren seeders (`DatabaseSeeder` usa factories y crea usuarios de prueba). Hace falta un comando de artisan (por ejemplo `php artisan agroconnect:crear-admin`) que pida nombre, email y contraseña de forma interactiva (sin mostrarla), cree el usuario con rol admin y el email ya verificado. Con test.
+
+</details>
+
+<details>
+<summary>**KAN-364** [backend] — Backend: mandar los mails por la cola para que un fallo de mail no rompa la acción</summary>
+
+Hoy los mails se mandan en el momento (`Mail::to()->send()`) en `ResenaController`, `SolicitudCompraService`, `DenunciaController` y el login del admin. Si el servidor de mail tarda o falla, la acción del usuario da error. Pasarlos a la cola (`ShouldQueue` o `->queue()`), salvo el código del admin, que conviene mandarlo en el momento y mostrar un error claro si falla. En el servidor ya hay un worker de la cola corriendo. Con tests (`Mail::fake` / `Queue::fake`).
+
+</details>
+
+<details>
+<summary>**KAN-372** [backend] — Backend: que las respuestas a los mails de la app lleguen al mail del proyecto</summary>
+
+Los mails salen desde una casilla que no existe (`no-responder@...`): si alguien responde un mail de la app, la respuesta se pierde.
+
+* Agregar en `config/mail.php` la dirección global de respuesta: `'reply_to' => ['address' => env('MAIL_REPLY_TO_ADDRESS'), 'name' => env('MAIL_REPLY_TO_NAME', env('APP_NAME'))]` (Laravel la aplica a todos los mails).
+* Sumar `MAIL_REPLY_TO_ADDRESS` y `MAIL_REPLY_TO_NAME` a `.env.example`.
+* Si la variable está vacía, que no se agregue Reply-To (para no romper desarrollo).
+* Test: un mail de la app (por ejemplo el de verificación) sale con Reply-To = la dirección configurada.
+
+</details>
+
+---
+
+### KAN-358 — Instalar la app desde Google Play
+
+> Como usuario, quiero instalar la app de AgroConnect desde Google Play, apuntando al servidor de producción.
+
+<details>
+<summary>**KAN-368** [frontend] — Frontend Flutter: id definitivo y firma release</summary>
+
+* Cambiar el `applicationId` (antes `ar.agroconnect.agroconnect`, un dominio de terceros) por el definitivo, `ar.com.agroconecctapp`. No se puede cambiar después de la primera subida a Play.
+* Generar el keystore de subida (fuera del repo, con dos copias) y firmar el release con `key.properties` (ignorado en `mobile/android/.gitignore`) en vez de la llave de debug.
+
+</details>
+
+<details>
+<summary>**KAN-369** [frontend] — Frontend Flutter: build de producción y prueba interna en Play</summary>
+
+* Compilar el AAB con `--dart-define=API_URL=https://<dominio>/api`.
+* Ficha de la app en Play Console (descripción, capturas, ícono, política de privacidad, seguridad de los datos, link de baja de cuenta).
+* Subir a prueba interna e invitar a los testers.
+* Plan B: APK firmado descargable desde la web para la defensa.
+* Nota: las cuentas personales nuevas necesitan 12 testers durante 14 días antes de producción, así que la publicación abierta queda para después del 15.
+
+</details>
+
+---

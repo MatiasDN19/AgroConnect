@@ -17,6 +17,7 @@ import '../../widgets/categoria_chip.dart';
 import '../../widgets/publicacion_card.dart';
 import '../auth/login_screen.dart';
 import '../favoritos/favoritos_screen.dart';
+import '../perfil/perfil_screen.dart';
 import '../publicaciones/publicacion_detail_screen.dart';
 
 /// Cuánto espera el buscador a que se deje de escribir antes de buscar (como
@@ -251,6 +252,29 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _abrirPerfil() {
+    final usuario = _usuario;
+    if (usuario == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PerfilScreen(
+          usuario: usuario,
+          auth: _auth,
+          alCerrarSesion: _cerrarSesion,
+          alEliminarCuenta: _cuentaEliminada,
+        ),
+      ),
+    );
+  }
+
+  /// La cuenta ya no existe (y el token se borró): al login, avisando.
+  void _cuentaEliminada() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Tu cuenta y tus datos fueron eliminados.')),
+    );
+    _irAlLogin();
+  }
+
   Future<void> _cerrarSesion() async {
     await _auth.cerrarSesion();
     if (mounted) _irAlLogin();
@@ -285,6 +309,7 @@ class _HomeScreenState extends State<HomeScreen> {
               SliverToBoxAdapter(
                 child: _BarraSuperior(
                   usuario: usuario,
+                  alAbrirPerfil: _abrirPerfil,
                   alAbrirFavoritos: _abrirFavoritos,
                   alCerrarSesion: _cerrarSesion,
                 ),
@@ -441,11 +466,13 @@ class _HomeScreenState extends State<HomeScreen> {
 class _BarraSuperior extends StatelessWidget {
   const _BarraSuperior({
     required this.usuario,
+    required this.alAbrirPerfil,
     required this.alAbrirFavoritos,
     required this.alCerrarSesion,
   });
 
   final Usuario? usuario;
+  final VoidCallback alAbrirPerfil;
   final VoidCallback alAbrirFavoritos;
   final VoidCallback alCerrarSesion;
 
@@ -497,6 +524,16 @@ class _BarraSuperior extends StatelessWidget {
                   ),
                 ),
                 const PopupMenuDivider(),
+                PopupMenuItem<void>(
+                  onTap: alAbrirPerfil,
+                  child: const Row(
+                    children: [
+                      Icon(LucideIcons.userRound, size: 20),
+                      SizedBox(width: 10),
+                      Text('Mi perfil'),
+                    ],
+                  ),
+                ),
               ],
               PopupMenuItem<void>(
                 onTap: alAbrirFavoritos,

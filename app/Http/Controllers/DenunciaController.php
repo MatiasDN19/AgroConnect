@@ -92,7 +92,7 @@ class DenunciaController extends Controller
 
             $denunciante = $denuncia->usuario;
             if ($denunciante && ($denunciante->notificar_por_mail ?? true)) {
-                Mail::to($denunciante)->send(new NuevaAlertaMail($alertaDenunciante));
+                Mail::to($denunciante)->queue(new NuevaAlertaMail($alertaDenunciante));
             }
 
             // Enviar push notification al denunciante si tiene FCM token (KAN-187)
@@ -112,7 +112,7 @@ class DenunciaController extends Controller
 
                 $dueno = $denuncia->publicacion->usuario;
                 if ($dueno && ($dueno->notificar_por_mail ?? true)) {
-                    Mail::to($dueno)->send(new NuevaAlertaMail($alertaDueno));
+                    Mail::to($dueno)->queue(new NuevaAlertaMail($alertaDueno));
                 }
 
                 // Enviar push notification al dueño si tiene FCM token (KAN-187)

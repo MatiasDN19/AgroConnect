@@ -32,6 +32,14 @@ class PublicacionResource extends JsonResource
             'distancia' => $this->whenNotNull($this->distancia),
             'distancia_km' => $this->whenNotNull($this->distancia_km),
             'es_favorito' => $this->when(isset($this->es_favorito), (bool) $this->es_favorito),
+            'mi_solicitud' => $this->when(
+                array_key_exists('mi_solicitud', $this->resource->getAttributes()),
+                fn () => $this->resource->getAttribute('mi_solicitud')
+            ),
+            'mi_denuncia' => $this->when(
+                array_key_exists('mi_denuncia', $this->resource->getAttributes()),
+                fn () => $this->resource->getAttribute('mi_denuncia')
+            ),
             'puntuacion_promedio' => isset($this->puntuacion_promedio)
                 ? (float) $this->puntuacion_promedio
                 : ($this->relationLoaded('resenas') ? $this->puntuacionPromedio() : null),
