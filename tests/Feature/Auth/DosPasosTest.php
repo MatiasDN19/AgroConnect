@@ -191,3 +191,57 @@ test('usuario sin dos pasos pendiente es redirigido fuera de dos pasos', functio
         ->get('/dos-pasos')
         ->assertRedirect(route('publicaciones.index'));
 });
+
+test('si falla el envio sincrono del codigo 2FA al iniciar sesion muestra error claro y cierra la sesion', function () {
+    $admin = User::factory()->admin()->create([
+        'password' => Hash::make('AdminClave1'),
+    ]);
+
+    Mail::shouldReceive('to')
+        ->once()
+        ->with($admin->email)
+        ->andThrow(new RuntimeException('SMTP connection timed out'));
+
+    $response = $this->post('/login', [
+        'email' => $admin->email,
+        'password' => 'AdminClave1',
+    ]);
+
+    $response->assertRedirect(route('login'))
+        ->assertSessionHasErrors([
+            'email' => 'No pudimos enviar el código de verificación a tu correo. Intentá nuevamente en unos minutos.',
+        ]);
+
+    $this->assertGuest();
+    expect(CodigoVerificacion::where('usuario_id', $admin->id)->exists())->toBeFalse();
+});
+
+test('si falla el reenvio del codigo 2FA muestra error claro y conserva el codigo anterior', function () {
+    $admin = User::factory()->admin()->create();
+
+    CodigoVerificacion::create([
+        'usuario_id' => $admin->id,
+        'codigo' => Hash::make('222222'),
+        'expira_at' => now()->addMinutes(10),
+        'intentos' => 0,
+    ]);
+
+    Mail::shouldReceive('to')
+        ->once()
+        ->with($admin->email)
+        ->andThrow(new RuntimeException('SMTP error'));
+
+    $response = $this->actingAs($admin)
+        ->from('/dos-pasos')
+        ->withSession(['dos_pasos_pendiente' => true])
+        ->post('/dos-pasos/reenviar');
+
+    $response->assertRedirect('/dos-pasos')
+        ->assertSessionHasErrors([
+            'codigo' => 'No pudimos reenviar el código de verificación a tu correo. Intentá nuevamente en unos minutos.',
+        ]);
+
+    $codigoPersistido = CodigoVerificacion::where('usuario_id', $admin->id)->first();
+    expect($codigoPersistido)->not->toBeNull();
+    expect(Hash::check('222222', $codigoPersistido->codigo))->toBeTrue();
+});

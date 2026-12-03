@@ -476,8 +476,9 @@ test('al crear una solicitud de compra se genera una alerta y correo para el pro
         'usuario_id' => $comprador->id,
     ]);
 
-    // Se envía correo al productor
-    Mail::assertSent(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($productor, $publicacion) {
+    // Se encola correo al productor
+    Mail::assertNothingSent();
+    Mail::assertQueued(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($productor, $publicacion) {
         return $mail->hasTo($productor->email)
             && $mail->alerta->tipo === 'nueva_solicitud_compra'
             && str_contains($mail->alerta->mensaje, $publicacion->titulo);
@@ -531,8 +532,9 @@ test('al aceptar una solicitud de compra se genera una alerta y correo para el c
         'usuario_id' => $productor->id,
     ]);
 
-    // Se envía correo al comprador
-    Mail::assertSent(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($comprador, $publicacion) {
+    // Se encola correo al comprador
+    Mail::assertNothingSent();
+    Mail::assertQueued(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($comprador, $publicacion) {
         return $mail->hasTo($comprador->email)
             && $mail->alerta->tipo === 'solicitud_compra_aceptada'
             && str_contains($mail->alerta->mensaje, $publicacion->titulo)
@@ -575,7 +577,8 @@ test('al rechazar una solicitud de compra se genera una alerta y correo para el 
         'leida' => false,
     ]);
 
-    Mail::assertSent(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($comprador, $publicacion) {
+    Mail::assertNothingSent();
+    Mail::assertQueued(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($comprador, $publicacion) {
         return $mail->hasTo($comprador->email)
             && $mail->alerta->tipo === 'solicitud_compra_rechazada'
             && str_contains($mail->alerta->mensaje, $publicacion->titulo)
@@ -607,6 +610,7 @@ test('no se envia correo de solicitud de compra si el usuario desactivo notifica
         ]);
 
     Mail::assertNothingSent();
+    Mail::assertNothingQueued();
 });
 
 // --- KAN-251: cantidad en solicitud de compra y descuento de stock ---
@@ -956,7 +960,8 @@ test('un comprador puede cancelar su propia solicitud de compra en estado pendie
         'leida' => false,
     ]);
 
-    Mail::assertSent(NuevaAlertaMail::class, function ($mail) use ($productor) {
+    Mail::assertNothingSent();
+    Mail::assertQueued(NuevaAlertaMail::class, function ($mail) use ($productor) {
         return $mail->hasTo($productor->email)
             && $mail->alerta->tipo === 'solicitud_compra_cancelada';
     });

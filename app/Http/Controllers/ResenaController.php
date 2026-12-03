@@ -34,7 +34,7 @@ class ResenaController extends Controller
         // Enviar mail si el usuario no desactivó notificaciones (KAN-76)
         $dueno = $publicacion->usuario;
         if ($dueno && ($dueno->notificar_por_mail ?? true)) {
-            Mail::to($dueno)->send(new NuevaAlertaMail($alerta));
+            Mail::to($dueno)->queue(new NuevaAlertaMail($alerta));
         }
 
         // Enviar push notification si tiene token FCM registrado (KAN-187)

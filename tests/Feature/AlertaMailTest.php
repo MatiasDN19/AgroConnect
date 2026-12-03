@@ -1,14 +1,18 @@
 <?php
 
+use App\Mail\CodigoVerificacionMail;
 use App\Mail\NuevaAlertaMail;
 use App\Models\Denuncia;
 use App\Models\Publicacion;
 use App\Models\User;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Mail\SendQueuedMailable;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 
-test('al crear una resena via web se envia un correo de nueva alerta al dueno de la publicacion', function () {
+test('al crear una resena via web se encola un correo de nueva alerta al dueno de la publicacion', function () {
     Mail::fake();
 
     $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
@@ -30,14 +34,15 @@ test('al crear una resena via web se envia un correo de nueva alerta al dueno de
     $response->assertSessionHasNoErrors();
     $response->assertRedirect(route('publicaciones.show', $publicacion));
 
-    Mail::assertSent(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($productor, $publicacion) {
+    Mail::assertNothingSent();
+    Mail::assertQueued(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($productor, $publicacion) {
         return $mail->hasTo($productor->email)
             && $mail->alerta->tipo === 'nueva_resena'
             && str_contains($mail->alerta->mensaje, $publicacion->titulo);
     });
 });
 
-test('al crear una resena via api se envia un correo de nueva alerta al dueno de la publicacion', function () {
+test('al crear una resena via api se encola un correo de nueva alerta al dueno de la publicacion', function () {
     Mail::fake();
 
     $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
@@ -58,14 +63,15 @@ test('al crear una resena via api se envia un correo de nueva alerta al dueno de
 
     $response->assertCreated();
 
-    Mail::assertSent(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($productor, $publicacion) {
+    Mail::assertNothingSent();
+    Mail::assertQueued(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($productor, $publicacion) {
         return $mail->hasTo($productor->email)
             && $mail->alerta->tipo === 'nueva_resena'
             && str_contains($mail->alerta->mensaje, $publicacion->titulo);
     });
 });
 
-test('al resolver una denuncia como revisada se envia correo al denunciante y al productor', function () {
+test('al resolver una denuncia como revisada se encola correo al denunciante y al productor', function () {
     Mail::fake();
 
     $admin = User::factory()->create(['rol' => User::ROL_ADMIN]);
@@ -92,20 +98,21 @@ test('al resolver una denuncia como revisada se envia correo al denunciante y al
     $response->assertSessionHasNoErrors();
     $response->assertRedirect(route('admin.denuncias.index'));
 
-    Mail::assertSent(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($denunciante) {
+    Mail::assertNothingSent();
+    Mail::assertQueued(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($denunciante) {
         return $mail->hasTo($denunciante->email)
             && $mail->alerta->tipo === 'denuncia_resuelta';
     });
 
-    Mail::assertSent(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($productor) {
+    Mail::assertQueued(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($productor) {
         return $mail->hasTo($productor->email)
             && $mail->alerta->tipo === 'denuncia_resuelta';
     });
 
-    Mail::assertSent(NuevaAlertaMail::class, 2);
+    Mail::assertQueued(NuevaAlertaMail::class, 2);
 });
 
-test('al resolver una denuncia como descartada se envia correo al denunciante y al productor', function () {
+test('al resolver una denuncia como descartada se encola correo al denunciante y al productor', function () {
     Mail::fake();
 
     $admin = User::factory()->create(['rol' => User::ROL_ADMIN]);
@@ -131,20 +138,21 @@ test('al resolver una denuncia como descartada se envia correo al denunciante y 
 
     $response->assertSessionHasNoErrors();
 
-    Mail::assertSent(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($denunciante) {
+    Mail::assertNothingSent();
+    Mail::assertQueued(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($denunciante) {
         return $mail->hasTo($denunciante->email)
             && $mail->alerta->tipo === 'denuncia_resuelta';
     });
 
-    Mail::assertSent(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($productor) {
+    Mail::assertQueued(NuevaAlertaMail::class, function (NuevaAlertaMail $mail) use ($productor) {
         return $mail->hasTo($productor->email)
             && $mail->alerta->tipo === 'denuncia_resuelta';
     });
 
-    Mail::assertSent(NuevaAlertaMail::class, 2);
+    Mail::assertQueued(NuevaAlertaMail::class, 2);
 });
 
-test('no se envia correo si el usuario tiene desactivadas las notificaciones por mail', function () {
+test('no se envia ni encola correo si el usuario tiene desactivadas las notificaciones por mail', function () {
     if (! Schema::hasColumn('users', 'notificar_por_mail')) {
         $this->markTestSkipped('La columna notificar_por_mail se agrega en KAN-77.');
     }
@@ -172,4 +180,30 @@ test('no se envia correo si el usuario tiene desactivadas las notificaciones por
         ]);
 
     Mail::assertNotSent(NuevaAlertaMail::class);
+    Mail::assertNotQueued(NuevaAlertaMail::class);
+});
+
+test('los correos de alerta se despachan a la cola Queue sin bloquear la accion del usuario y el 2FA admin sigue sincrono', function () {
+    expect(is_subclass_of(NuevaAlertaMail::class, ShouldQueue::class))->toBeTrue();
+    expect(is_subclass_of(CodigoVerificacionMail::class, ShouldQueue::class))->toBeFalse();
+
+    Queue::fake();
+
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $comprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $publicacion = Publicacion::factory()->create([
+        'usuario_id' => $productor->id,
+        'estado' => Publicacion::ESTADO_ACTIVA,
+    ]);
+
+    $this->actingAs($comprador)
+        ->post(route('publicaciones.resenas.store', $publicacion), [
+            'puntuacion' => 5,
+            'comentario' => 'Excelente producto.',
+        ])
+        ->assertRedirect(route('publicaciones.show', $publicacion));
+
+    Queue::assertPushed(SendQueuedMailable::class, function (SendQueuedMailable $job) {
+        return $job->mailable instanceof NuevaAlertaMail;
+    });
 });
