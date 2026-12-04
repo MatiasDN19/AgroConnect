@@ -20,12 +20,29 @@ use App\Http\Controllers\SocioController;
 use App\Http\Controllers\SolicitudCompraController;
 use App\Models\Publicacion;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
 
 Route::get('/', [LandingController::class, 'index'])->name('landing');
 
 // Cómo eliminar la cuenta (KAN-367): pública y sin login, porque Google Play
 // pide un link que funcione aunque la persona ya no pueda entrar.
 Route::inertia('/eliminar-cuenta', 'EliminarCuenta')->name('cuenta.eliminar');
+
+// Términos y condiciones y política de privacidad (KAN-244). El texto vive en
+// docs/terminos-y-condiciones.md (KAN-243): se convierte a HTML acá, así hay
+// una sola versión del texto legal. Públicas, sin login.
+Route::get('/terminos', function () {
+    $markdown = file_get_contents(base_path('docs/terminos-y-condiciones.md'));
+
+    return Inertia::render('Terminos', [
+        // El archivo es nuestro (no lo escribe ningún usuario): se permite el
+        // HTML que trae, como el ancla de la sección de privacidad.
+        'contenido' => Str::markdown($markdown, ['html_input' => 'allow']),
+    ]);
+})->name('terminos');
+// El link que pide Google Play: la misma página, en la sección de privacidad.
+Route::redirect('/privacidad', '/terminos#privacidad')->name('privacidad');
 
 Route::middleware('auth')->group(function () {
     Route::get('/categorias/disponibles', [CategoriaController::class, 'listado'])->name('categorias.disponibles');

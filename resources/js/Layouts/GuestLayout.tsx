@@ -170,7 +170,11 @@ export default function Guest({ children }: PropsWithChildren) {
                     </div>
 
                     {/* Panel del formulario */}
-                    <main className="px-5 pb-8 pt-4 sm:px-10 lg:flex lg:flex-col lg:justify-center lg:overflow-y-auto lg:py-8 xl:px-14">
+                    {/* Centrado vertical con my-auto en el contenido y no con
+                        justify-center: si el formulario es más alto que la
+                        tarjeta, justify-center lo corta arriba sin poder
+                        scrollear; my-auto lo deja arrancar arriba. */}
+                    <main className="px-5 pb-8 pt-4 sm:px-10 lg:flex lg:flex-col lg:overflow-y-auto lg:py-8 xl:px-14">
                         {/* En celular no hay barra lateral: el "volver" va arriba, chiquito */}
                         <Link
                             href={route('landing')}
@@ -201,11 +205,11 @@ export default function Guest({ children }: PropsWithChildren) {
 
                         <div
                             key={component}
-                            className={
+                            className={`lg:my-auto ${
                                 direccion.current
                                     ? `auth-entrar-${direccion.current}`
                                     : ''
-                            }
+                            }`}
                         >
                             {children}
                         </div>
@@ -260,9 +264,25 @@ function Escena({
                 <p className="mx-auto max-w-xs text-sm text-white/85">
                     {bajada}
                 </p>
-                {/* Todavía no hay página de términos: queda visible como "próximamente". */}
-                <p className="hidden pt-3 text-xs text-white/60 lg:block">
-                    Términos y condiciones · Próximamente
+                {/* En otra pestaña, para no perder lo que ya se completó (KAN-244). */}
+                <p className="hidden pt-3 text-xs text-white/70 lg:block">
+                    <a
+                        href={route('terminos')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline-offset-2 hover:text-white hover:underline"
+                    >
+                        Términos y condiciones
+                    </a>
+                    {' · '}
+                    <a
+                        href={route('privacidad')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline-offset-2 hover:text-white hover:underline"
+                    >
+                        Privacidad
+                    </a>
                 </p>
             </div>
         </div>

@@ -111,6 +111,22 @@ export default function Pie() {
                             </li>
                             <li>
                                 <Link
+                                    href={route('terminos')}
+                                    className={claseLink}
+                                >
+                                    Términos y condiciones
+                                </Link>
+                            </li>
+                            <li>
+                                <a
+                                    href={route('privacidad')}
+                                    className={claseLink}
+                                >
+                                    Política de privacidad
+                                </a>
+                            </li>
+                            <li>
+                                <Link
                                     href={route('cuenta.eliminar')}
                                     className={claseLink}
                                 >
