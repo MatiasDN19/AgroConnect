@@ -29,13 +29,13 @@ const ROLES: {
     {
         value: 'productor',
         label: 'Productor',
-        descripcion: 'Publico lo que produzco y recibo pedidos.',
+        descripcion: 'Vendo lo que produzco.',
         Icono: Sprout,
     },
     {
         value: 'comprador',
         label: 'Comprador',
-        descripcion: 'Busco productos y contacto a productores.',
+        descripcion: 'Compro a productores de la zona.',
         Icono: ShoppingBasket,
     },
 ];
@@ -131,7 +131,7 @@ export default function Register() {
                             return (
                                 <label
                                     key={value}
-                                    className={`flex cursor-pointer gap-3 rounded-xl border-2 p-3 transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-marca-azul ${
+                                    className={`flex cursor-pointer gap-2.5 rounded-xl border-2 px-3 py-2.5 transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-marca-azul ${
                                         elegido
                                             ? 'border-marca-azul bg-marca-azul/5'
                                             : 'border-slate-200 hover:border-slate-300'
@@ -147,7 +147,7 @@ export default function Register() {
                                         required
                                     />
                                     <Icono
-                                        className={`mt-0.5 h-5 w-5 shrink-0 ${
+                                        className={`mt-0.5 h-[18px] w-[18px] shrink-0 ${
                                             elegido
                                                 ? 'text-marca-azul'
                                                 : 'text-slate-400'
@@ -158,7 +158,7 @@ export default function Register() {
                                         <span className="block text-sm font-semibold">
                                             {label}
                                         </span>
-                                        <span className="block text-xs text-slate-500">
+                                        <span className="block text-xs leading-snug text-slate-500">
                                             {descripcion}
                                         </span>
                                     </span>
@@ -240,6 +240,29 @@ export default function Register() {
                 <div className="pt-2">
                     <BotonAuth disabled={processing}>Crear mi cuenta</BotonAuth>
                 </div>
+
+                {/* En otra pestaña, para no perder lo que ya se completó (KAN-244). */}
+                <p className="text-center text-xs text-slate-500">
+                    Al crear tu cuenta aceptás los{' '}
+                    <a
+                        href={route('terminos')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-marca-azul underline-offset-2 hover:underline"
+                    >
+                        términos y condiciones
+                    </a>{' '}
+                    y la{' '}
+                    <a
+                        href={route('privacidad')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-marca-azul underline-offset-2 hover:underline"
+                    >
+                        política de privacidad
+                    </a>
+                    .
+                </p>
             </form>
 
             <div className="mt-5">
