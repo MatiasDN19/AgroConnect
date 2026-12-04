@@ -115,4 +115,21 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Global "Reply-To" Address
+    |--------------------------------------------------------------------------
+    |
+    | Si MAIL_REPLY_TO_ADDRESS está configurada, todas las respuestas a los
+    | correos enviados por la app llegarán a esta dirección. Si queda vacía
+    | (o sin definir), se convierte a null para que Laravel no agregue el
+    | header Reply-To en entornos de desarrollo.
+    |
+    */
+
+    'reply_to' => [
+        'address' => env('MAIL_REPLY_TO_ADDRESS') ?: null,
+        'name' => env('MAIL_REPLY_TO_NAME') ?: env('APP_NAME', 'Laravel'),
+    ],
+
 ];
