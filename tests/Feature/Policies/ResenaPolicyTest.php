@@ -3,6 +3,16 @@
 use App\Models\Resena;
 use App\Models\User;
 
+it('cualquier usuario autenticado incluyendo un productor puede crear resenas sobre publicaciones ajenas', function () {
+    $comprador = User::factory()->create(['rol' => User::ROL_COMPRADOR]);
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $admin = User::factory()->admin()->create();
+
+    expect($comprador->can('create', Resena::class))->toBeTrue()
+        ->and($productor->can('create', Resena::class))->toBeTrue()
+        ->and($admin->can('create', Resena::class))->toBeTrue();
+});
+
 it('solo el autor de la reseña puede editarla o borrarla', function () {
     $autor = User::factory()->create();
     $otro = User::factory()->create();
