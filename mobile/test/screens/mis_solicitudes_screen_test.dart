@@ -49,17 +49,47 @@ Map<String, dynamic> _enviada(
 };
 
 /// Servidor falso de enviadas: de a 15, como la API. El detalle de la
-/// publicación responde lo mínimo para poder abrirlo.
+/// publicación responde lo mínimo para poder abrirlo. Cancelar le cambia el
+/// estado de verdad; las de [yaRespondidas] el productor las aceptó mientras
+/// tanto: la API no deja cancelarlas (422) y al recargar vienen aceptadas.
 ({
   SolicitudesCompraService servicio,
   PublicacionesService publicaciones,
   List<http.Request> pedidos,
 })
-_servidor(List<Map<String, dynamic>> enviadas) {
+_servidor(
+  List<Map<String, dynamic>> enviadas, {
+  Set<int> yaRespondidas = const {},
+}) {
   final pedidos = <http.Request>[];
   final cliente = MockClient((pedido) async {
     pedidos.add(pedido);
     final ruta = pedido.url.path;
+    final cancelar = RegExp(r'/solicitudes-compra/(\d+)/cancelar$')
+        .firstMatch(ruta);
+    if (cancelar != null && pedido.method == 'PATCH') {
+      final id = int.parse(cancelar.group(1)!);
+      final i = enviadas.indexWhere((e) => e['id'] == id);
+      if (yaRespondidas.contains(id)) {
+        enviadas[i] = _enviada(id, estado: 'aceptada');
+        const motivo =
+            'Solo se pueden cancelar solicitudes en estado pendiente.';
+        return json({
+          'message': motivo,
+          'errors': {
+            'estado': [motivo],
+          },
+        }, 422);
+      }
+      enviadas[i] = {...enviadas[i], 'estado': 'cancelada'};
+      return json({
+        'data': {
+          'id': id,
+          'estado': 'cancelada',
+          'created_at': '2026-12-01T13:00:00.000000Z',
+        },
+      });
+    }
     if (ruta.endsWith('/solicitudes-compra/enviadas')) {
       final pagina = int.parse(pedido.url.queryParameters['page'] ?? '1');
       return json({
@@ -201,5 +231,85 @@ void main() {
 
     expect(find.text('No enviaste ninguna solicitud todavía.'), findsOneWidget);
     expect(find.text('Ver publicaciones'), findsOneWidget);
+  });
+
+  group('cancelar (KAN-333)', () {
+    testWidgets('solo las pendientes tienen el botón', (tester) async {
+      comoCelular(tester);
+      final s = _servidor([
+        _enviada(3),
+        _enviada(2, estado: 'aceptada'),
+        _enviada(1, estado: 'rechazada'),
+      ]);
+      await tester.pumpWidget(_pantalla(s.servicio));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cancelar solicitud'), findsOneWidget);
+    });
+
+    testWidgets('confirma, la cancela y la tarjeta queda "Cancelada"', (
+      tester,
+    ) async {
+      comoCelular(tester);
+      final s = _servidor([_enviada(1, socio: true)]);
+      await tester.pumpWidget(_pantalla(s.servicio));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Cancelar solicitud'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Cancelar la solicitud?'), findsOneWidget);
+      await tester.tap(find.text('Sí, cancelar'));
+      await tester.pumpAndSettle();
+
+      expect(s.pedidos.last.method, 'PATCH');
+      expect(
+        s.pedidos.last.url.path,
+        endsWith('/solicitudes-compra/1/cancelar'),
+      );
+      expect(find.text('Cancelada'), findsOneWidget);
+      expect(find.text('Pendiente'), findsNothing);
+      expect(find.text('Cancelar solicitud'), findsNothing);
+      expect(find.text('Cancelaste la solicitud.'), findsOneWidget);
+      // No pierde los datos que la respuesta de cancelar no trae.
+      expect(find.textContaining('Don Ramón'), findsOneWidget);
+      expect(find.byType(InsigniaSocio), findsOneWidget);
+    });
+
+    testWidgets('"Volver" no cancela nada', (tester) async {
+      comoCelular(tester);
+      final s = _servidor([_enviada(1)]);
+      await tester.pumpWidget(_pantalla(s.servicio));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Cancelar solicitud'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Volver'));
+      await tester.pumpAndSettle();
+
+      expect(s.pedidos.where((p) => p.method == 'PATCH'), isEmpty);
+      expect(find.text('Pendiente'), findsOneWidget);
+    });
+
+    testWidgets(
+      'si el productor ya la respondió, avisa y muestra en qué quedó',
+      (tester) async {
+        comoCelular(tester);
+        final s = _servidor([_enviada(1)], yaRespondidas: {1});
+        await tester.pumpWidget(_pantalla(s.servicio));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Cancelar solicitud'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Sí, cancelar'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Solo se pueden cancelar solicitudes en estado pendiente.'),
+          findsOneWidget,
+        );
+        expect(find.text('Aceptada'), findsOneWidget);
+        expect(find.text('Cancelar solicitud'), findsNothing);
+      },
+    );
   });
 }

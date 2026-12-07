@@ -59,6 +59,9 @@ class _MisSolicitudesScreenState extends State<MisSolicitudesScreen> {
   /// vieja, esa respuesta se descarta.
   int _pedido = 0;
 
+  /// Las que se están cancelando ahora (para no mandar dos veces).
+  final _cancelando = <int?>{};
+
   bool get _hayMas => _solicitudes.length < _total;
 
   @override
@@ -132,6 +135,61 @@ class _MisSolicitudesScreenState extends State<MisSolicitudesScreen> {
   void _alDesplazar() {
     if (!mounted || !_scroll.hasClients) return;
     if (_scroll.position.extentAfter < 400) _cargarMas();
+  }
+
+  /// Pregunta y, si confirma, la cancela: la tarjeta pasa a "Cancelada" ahí
+  /// mismo. Si el productor ya la había respondido, avisa y recarga la lista
+  /// para mostrar en qué quedó.
+  Future<void> _cancelar(SolicitudCompra solicitud) async {
+    final id = solicitud.id;
+    if (id == null || _cancelando.contains(id)) return;
+    final confirmo = await showDialog<bool>(
+      context: context,
+      builder: (dialogo) => AlertDialog(
+        title: const Text('¿Cancelar la solicitud?'),
+        content: Text(
+          'El productor va a ver que la cancelaste. Si cambiás de idea, '
+          'podés volver a pedir desde la publicación.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogo).pop(false),
+            child: const Text('Volver'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogo).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Sí, cancelar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmo != true || !mounted) return;
+
+    final avisos = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    setState(() => _cancelando.add(id));
+    try {
+      await _servicio.cancelar(id);
+      if (!mounted) return;
+      setState(() {
+        _solicitudes = [
+          for (final s in _solicitudes)
+            s.id == id ? s.conEstado(SolicitudCompra.cancelada) : s,
+        ];
+      });
+      avisos.showSnackBar(
+        const SnackBar(content: Text('Cancelaste la solicitud.')),
+      );
+    } on SesionVencida {
+      if (mounted) _irAlLogin();
+    } on ErrorValidacion catch (e) {
+      avisos.showSnackBar(SnackBar(content: Text(e.de('estado') ?? e.mensaje)));
+      if (mounted) _cargar();
+    } on ApiException catch (e) {
+      avisos.showSnackBar(SnackBar(content: Text(e.mensaje)));
+    } finally {
+      if (mounted) setState(() => _cancelando.remove(id));
+    }
   }
 
   void _abrirPublicacion(int id) {
@@ -242,6 +300,8 @@ class _MisSolicitudesScreenState extends State<MisSolicitudesScreen> {
               alTocar: publicacionId == null
                   ? null
                   : () => _abrirPublicacion(publicacionId),
+              alCancelar: () => _cancelar(s),
+              cancelando: _cancelando.contains(s.id),
             );
           },
         ),
@@ -308,16 +368,23 @@ const _chips = {
 
 /// Una solicitud enviada: foto y título de la publicación, estado, fecha,
 /// productor, cantidad, el mensaje que se mandó y, si la aceptaron, el
-/// WhatsApp del productor. Tocarla abre la publicación.
+/// WhatsApp del productor; si sigue pendiente, el botón para cancelarla.
+/// Tocarla abre la publicación.
 class _TarjetaEnviada extends StatelessWidget {
   const _TarjetaEnviada({
     super.key,
     required this.solicitud,
     required this.alTocar,
+    required this.alCancelar,
+    this.cancelando = false,
   });
 
   final SolicitudCompra solicitud;
   final VoidCallback? alTocar;
+  final VoidCallback alCancelar;
+
+  /// Mientras la API la cancela: el botón queda con la ruedita.
+  final bool cancelando;
 
   @override
   Widget build(BuildContext context) {
@@ -471,6 +538,27 @@ class _TarjetaEnviada extends StatelessWidget {
                       'Hola ${productor.nombre}, te escribo por la solicitud '
                       'de compra aceptada de ${cantidad ?? 'tu producto'} '
                       'de "${p?.titulo ?? 'tu publicación'}" en AgroConnect.',
+                ),
+              ],
+              // Pendiente: todavía se puede cancelar (KAN-333).
+              if (s.estaPendiente && s.id != null) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: cancelando ? null : alCancelar,
+                  icon: cancelando
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(LucideIcons.x, size: 18),
+                  label: const Text('Cancelar solicitud'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.error,
+                    side: const BorderSide(
+                      color: Color(0xFFFECACA), // red-200
+                    ),
+                  ),
                 ),
               ],
             ],
