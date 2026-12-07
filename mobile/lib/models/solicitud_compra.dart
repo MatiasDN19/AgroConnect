@@ -70,6 +70,21 @@ class SolicitudCompra {
 
   /// Con una pendiente se espera la respuesta: la API no deja mandar otra.
   bool get estaPendiente => estado == pendiente;
+
+  /// La misma solicitud con otro [estado]. Al cancelar, la API devuelve la
+  /// solicitud sin el productor ni las fotos: la tarjeta se actualiza con
+  /// esto en vez de con la respuesta, así no pierde datos.
+  SolicitudCompra conEstado(String estado) => SolicitudCompra(
+    estado: estado,
+    fecha: fecha,
+    id: id,
+    cantidad: cantidad,
+    mensaje: mensaje,
+    actualizada: DateTime.now(),
+    publicacion: publicacion,
+    comprador: comprador,
+    productor: productor,
+  );
 }
 
 /// Lo que la API manda de la publicación dentro de una solicitud: lo justo

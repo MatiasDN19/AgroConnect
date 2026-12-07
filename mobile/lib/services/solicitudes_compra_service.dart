@@ -3,7 +3,7 @@ import 'api_client.dart';
 
 /// Solicitudes de compra directa: mandar una (KAN-120) y, para el
 /// productor, ver las recibidas y responderlas (KAN-155), y ver las que
-/// uno mandó (KAN-328).
+/// uno mandó (KAN-328) y cancelarlas (KAN-333).
 class SolicitudesCompraService {
   SolicitudesCompraService({ApiClient? api}) : _api = api ?? ApiClient();
 
@@ -65,6 +65,12 @@ class SolicitudesCompraService {
     ) as Map<String, dynamic>;
     return SolicitudCompra.fromJson(respuesta['data'] as Map<String, dynamic>);
   }
+
+  /// Cancela una solicitud que mandó el usuario y sigue pendiente (KAN-333).
+  /// La API le avisa al productor. Error: ErrorValidacion en `estado` si ya
+  /// no estaba pendiente (el productor la respondió mientras tanto).
+  Future<void> cancelar(int id) =>
+      _api.patch('/solicitudes-compra/$id/cancelar');
 }
 
 /// Una página de solicitudes y cuántas hay en total con ese filtro.
