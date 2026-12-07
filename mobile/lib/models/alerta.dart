@@ -31,4 +31,14 @@ class Alerta {
 
   /// La publicación de la que habla (null en las viejas o si se borró).
   final int? publicacionId;
+
+  /// La misma alerta, leída o no (para marcarla en pantalla al instante).
+  Alerta conLeida(bool leida) => Alerta(
+    id: id,
+    tipo: tipo,
+    mensaje: mensaje,
+    leida: leida,
+    fecha: fecha,
+    publicacionId: publicacionId,
+  );
 }

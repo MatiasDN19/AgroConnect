@@ -64,6 +64,32 @@ const _meses = [
 String formatearFecha(DateTime fecha) =>
     '${fecha.day} de ${_meses[fecha.month - 1]} de ${fecha.year}';
 
+/// Hace cuánto pasó, como `haceCuanto` de la web (resources/js/utils/
+/// fecha.ts, con Intl.RelativeTimeFormat 'es-AR'): "recién", "hace 5
+/// minutos", "hace 1 hora", "hace 3 días", "hace 2 semanas", "hace 1 mes",
+/// "hace 1 año".
+String haceCuanto(DateTime fecha, [DateTime? ahora]) {
+  var valor = (ahora ?? DateTime.now()).difference(fecha).inSeconds.toDouble();
+  if (valor < 45) return 'recién';
+
+  const pasos = [
+    ('segundo', 'segundos', 60.0),
+    ('minuto', 'minutos', 60.0),
+    ('hora', 'horas', 24.0),
+    ('día', 'días', 7.0),
+    ('semana', 'semanas', 4.35),
+    ('mes', 'meses', 12.0),
+  ];
+  for (final (uno, varios, tope) in pasos) {
+    if (valor < tope) return _hace(valor.round(), uno, varios);
+    valor /= tope;
+  }
+  return _hace(valor.round(), 'año', 'años');
+}
+
+String _hace(int n, String uno, String varios) =>
+    'hace $n ${n == 1 ? uno : varios}';
+
 /// 4.0 -> "4,0".
 String formatearPuntuacion(double puntuacion) =>
     puntuacion.toStringAsFixed(1).replaceAll('.', ',');

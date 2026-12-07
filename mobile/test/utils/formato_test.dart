@@ -62,4 +62,20 @@ void main() {
     expect(p.portadaUrl, endsWith('/storage/publicaciones/9/foto.webp'));
     expect(p.portadaUrl, isNot(contains('otro')));
   });
+
+  test('hace cuánto, como la web', () {
+    final ahora = DateTime(2026, 12, 7, 18);
+    String antes(Duration d) => haceCuanto(ahora.subtract(d), ahora);
+    expect(antes(const Duration(seconds: 10)), 'recién');
+    expect(antes(const Duration(seconds: 50)), 'hace 50 segundos');
+    expect(antes(const Duration(minutes: 1)), 'hace 1 minuto');
+    expect(antes(const Duration(minutes: 5)), 'hace 5 minutos');
+    expect(antes(const Duration(hours: 1)), 'hace 1 hora');
+    expect(antes(const Duration(hours: 23)), 'hace 23 horas');
+    expect(antes(const Duration(days: 1)), 'hace 1 día');
+    expect(antes(const Duration(days: 3)), 'hace 3 días');
+    expect(antes(const Duration(days: 14)), 'hace 2 semanas');
+    expect(antes(const Duration(days: 40)), 'hace 1 mes');
+    expect(antes(const Duration(days: 400)), 'hace 1 año');
+  });
 }
