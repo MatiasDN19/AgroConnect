@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'package:agroconnect/screens/perfil/eliminar_cuenta_screen.dart';
 import 'package:agroconnect/screens/perfil/perfil_screen.dart';
 import 'package:agroconnect/models/usuario.dart';
+import 'package:agroconnect/screens/alertas/alertas_screen.dart';
 import 'package:agroconnect/screens/auth/login_screen.dart';
 import 'package:agroconnect/screens/favoritos/favoritos_screen.dart';
 import 'package:agroconnect/screens/marketplace/home_screen.dart';
 import 'package:agroconnect/screens/publicaciones/publicacion_detail_screen.dart';
+import 'package:agroconnect/services/alertas_service.dart';
 import 'package:agroconnect/services/api_client.dart';
 import 'package:agroconnect/services/auth_service.dart';
 import 'package:agroconnect/services/publicaciones_service.dart';
@@ -56,6 +58,7 @@ Map<String, dynamic> _pub(int id, String titulo, int categoriaId) => {
   int extras = 0,
   int porPagina = 12,
   Map<String, Duration> demoraPorBusqueda = const {},
+  List<Map<String, dynamic>>? alertas,
 }) {
   final pedidos = <http.Request>[];
   final cliente = MockClient((pedido) async {
@@ -161,6 +164,19 @@ Map<String, dynamic> _pub(int id, String titulo, int categoriaId) => {
             'Tu cuenta y todos tus datos fueron eliminados correctamente.',
       });
     }
+    // Las notificaciones de la campanita (KAN-138). Marcar una como leída
+    // la cambia en la lista, así se ve el globito bajar al volver.
+    final leida = RegExp(r'/alertas/(\d+)/leida$').firstMatch(ruta);
+    if (leida != null && alertas != null) {
+      final id = int.parse(leida.group(1)!);
+      for (final a in alertas) {
+        if (a['id'] == id) a['leida'] = true;
+      }
+      return json({'data': alertas.firstWhere((a) => a['id'] == id)});
+    }
+    if (ruta.endsWith('/alertas') && alertas != null) {
+      return json({'data': alertas});
+    }
     return json({'message': 'No encontrado'}, 404);
   });
   return (
@@ -178,8 +194,20 @@ Widget _inicio(Usuario usuario, ApiClient api) => app(
     usuario: usuario,
     auth: AuthService(api: api),
     servicio: PublicacionesService(api: api),
+    alertas: AlertasService(api: api),
   ),
 );
+
+Map<String, dynamic> _alerta(int id, {bool leida = false}) => {
+  'id': id,
+  'usuario_id': 4,
+  'publicacion_id': null,
+  'tipo': 'nueva_resena',
+  'mensaje': 'Alerta $id',
+  'leida': leida,
+  'created_at': '2026-12-0${id}T13:00:00.000000Z',
+  'updated_at': '2026-12-0${id}T13:00:00.000000Z',
+};
 
 /// La lista principal del inicio (también hay filas que se deslizan de costado).
 final _principal = find.byType(Scrollable).first;
@@ -523,4 +551,87 @@ void main() {
       );
     },
   );
+
+  group('campanita (KAN-138)', () {
+    testWidgets('el globito cuenta solo las no leídas', (tester) async {
+      comoCelular(tester);
+      final s = _servidor(
+        alertas: [_alerta(3), _alerta(2), _alerta(1, leida: true)],
+      );
+      await tester.pumpWidget(_inicio(usuarioDePrueba(4)!, s.api));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Notificaciones: 2 sin leer'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+    });
+
+    testWidgets('sin no leídas no hay globito', (tester) async {
+      comoCelular(tester);
+      final s = _servidor(alertas: [_alerta(1, leida: true)]);
+      await tester.pumpWidget(_inicio(usuarioDePrueba(4)!, s.api));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Notificaciones'), findsOneWidget);
+    });
+
+    testWidgets('si /alertas falla, el inicio carga igual sin globito', (
+      tester,
+    ) async {
+      comoCelular(tester);
+      final s = _servidor(); // sin alertas: /alertas da 404
+      await tester.pumpWidget(_inicio(usuarioDePrueba(4)!, s.api));
+      await tester.pumpAndSettle();
+
+      expect(s.pedidos.any((p) => p.url.path.endsWith('/alertas')), isTrue);
+      expect(find.byTooltip('Notificaciones'), findsOneWidget);
+      // El 404 de /alertas no se muestra como error del inicio.
+      expect(find.text('No encontramos lo que buscabas.'), findsNothing);
+    });
+
+    testWidgets('al tocarla abre las notificaciones y al volver recuenta', (
+      tester,
+    ) async {
+      comoCelular(tester);
+      final alertas = [_alerta(2), _alerta(1)];
+      final s = _servidor(alertas: alertas);
+      await tester.pumpWidget(_inicio(usuarioDePrueba(4)!, s.api));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Notificaciones: 2 sin leer'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Notificaciones: 2 sin leer'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertasScreen), findsOneWidget);
+      expect(find.text('Alerta 2'), findsOneWidget);
+
+      // Mientras estaba en la pantalla, se leyó una (por ejemplo, en la web).
+      alertas[0]['leida'] = true;
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Notificaciones: 1 sin leer'), findsOneWidget);
+    });
+
+    testWidgets('al volver la app a primer plano recuenta', (tester) async {
+      comoCelular(tester);
+      final alertas = [_alerta(1, leida: true)];
+      final s = _servidor(alertas: alertas);
+      await tester.pumpWidget(_inicio(usuarioDePrueba(4)!, s.api));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Notificaciones'), findsOneWidget);
+
+      alertas.insert(0, _alerta(2));
+      // Se va a segundo plano y vuelve, pasando por cada estado como el celu.
+      for (final estado in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(estado);
+      }
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Notificaciones: 1 sin leer'), findsOneWidget);
+    });
+  });
 }
