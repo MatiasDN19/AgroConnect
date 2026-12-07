@@ -7,15 +7,34 @@ class SolicitudCompra {
     required this.fecha,
     this.id,
     this.cantidad,
+    this.mensaje,
+    this.actualizada,
+    this.publicacion,
+    this.comprador,
   });
 
-  factory SolicitudCompra.fromJson(Map<String, dynamic> json) =>
-      SolicitudCompra(
-        id: json['id'] as int?,
-        estado: json['estado'] as String,
-        fecha: DateTime.parse(json['created_at'] as String).toLocal(),
-        cantidad: (json['cantidad'] as num?)?.toInt(),
-      );
+  factory SolicitudCompra.fromJson(Map<String, dynamic> json) {
+    final publicacion = json['publicacion'];
+    final comprador = json['comprador'];
+    final actualizada = json['updated_at'];
+    final mensaje = json['mensaje'];
+    return SolicitudCompra(
+      id: json['id'] as int?,
+      estado: json['estado'] as String,
+      fecha: DateTime.parse(json['created_at'] as String).toLocal(),
+      cantidad: (json['cantidad'] as num?)?.toInt(),
+      mensaje: mensaje is String && mensaje.trim().isNotEmpty ? mensaje : null,
+      actualizada: actualizada is String
+          ? DateTime.parse(actualizada).toLocal()
+          : null,
+      publicacion: publicacion is Map<String, dynamic>
+          ? PublicacionDeSolicitud.fromJson(publicacion)
+          : null,
+      comprador: comprador is Map<String, dynamic>
+          ? CompradorDeSolicitud.fromJson(comprador)
+          : null,
+    );
+  }
 
   static const pendiente = 'pendiente';
   static const aceptada = 'aceptada';
@@ -27,6 +46,78 @@ class SolicitudCompra {
   final DateTime fecha;
   final int? cantidad;
 
+  /// Lo que escribió el comprador al pedir (null si no dejó nada).
+  final String? mensaje;
+
+  /// Cuándo cambió por última vez: para una rechazada, cuándo se rechazó.
+  final DateTime? actualizada;
+
+  /// La publicación pedida (null si se eliminó o en `mi_solicitud`).
+  final PublicacionDeSolicitud? publicacion;
+
+  /// Quién la pidió, visto por el productor en las recibidas.
+  final CompradorDeSolicitud? comprador;
+
   /// Con una pendiente se espera la respuesta: la API no deja mandar otra.
   bool get estaPendiente => estado == pendiente;
 }
+
+/// Lo que la API manda de la publicación dentro de una solicitud: lo justo
+/// para mostrarla en la tarjeta (no es una [Publicacion] completa).
+class PublicacionDeSolicitud {
+  const PublicacionDeSolicitud({
+    required this.id,
+    required this.titulo,
+    required this.precio,
+    required this.unidad,
+  });
+
+  factory PublicacionDeSolicitud.fromJson(Map<String, dynamic> json) =>
+      PublicacionDeSolicitud(
+        id: json['id'] as int,
+        titulo: json['titulo'] as String? ?? '',
+        precio: _numero(json['precio']) ?? 0,
+        unidad: json['unidad'] as String? ?? '',
+      );
+
+  final int id;
+  final String titulo;
+  final double precio;
+  final String unidad;
+}
+
+/// El comprador de una solicitud recibida. El teléfono y el email la API los
+/// manda recién cuando la solicitud está aceptada (antes son null).
+class CompradorDeSolicitud {
+  const CompradorDeSolicitud({
+    required this.id,
+    required this.nombre,
+    this.email,
+    this.telefono,
+  });
+
+  factory CompradorDeSolicitud.fromJson(Map<String, dynamic> json) {
+    final telefono = json['telefono'];
+    return CompradorDeSolicitud(
+      id: json['id'] as int,
+      nombre: json['name'] as String? ?? '',
+      email: json['email'] as String?,
+      telefono: telefono is String && telefono.trim().isNotEmpty
+          ? telefono
+          : null,
+    );
+  }
+
+  final int id;
+  final String nombre;
+  final String? email;
+  final String? telefono;
+}
+
+/// Laravel manda los decimales como texto ("5000.00") y los enteros como
+/// número: los dos se leen igual.
+double? _numero(Object? valor) => switch (valor) {
+  num n => n.toDouble(),
+  String s => double.tryParse(s),
+  _ => null,
+};

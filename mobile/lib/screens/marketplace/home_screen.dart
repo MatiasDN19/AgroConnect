@@ -19,6 +19,7 @@ import '../auth/login_screen.dart';
 import '../favoritos/favoritos_screen.dart';
 import '../perfil/perfil_screen.dart';
 import '../publicaciones/publicacion_detail_screen.dart';
+import '../solicitudes/solicitudes_recibidas_screen.dart';
 
 /// Cuánto espera el buscador a que se deje de escribir antes de buscar (como
 /// el de la web): así no se manda un pedido por cada letra.
@@ -252,6 +253,15 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _abrirSolicitudes() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            SolicitudesRecibidasScreen(usuario: _usuario, auth: _auth),
+      ),
+    );
+  }
+
   void _abrirPerfil() {
     final usuario = _usuario;
     if (usuario == null) return;
@@ -311,6 +321,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   usuario: usuario,
                   alAbrirPerfil: _abrirPerfil,
                   alAbrirFavoritos: _abrirFavoritos,
+                  alAbrirSolicitudes: _abrirSolicitudes,
                   alCerrarSesion: _cerrarSesion,
                 ),
               ),
@@ -468,12 +479,14 @@ class _BarraSuperior extends StatelessWidget {
     required this.usuario,
     required this.alAbrirPerfil,
     required this.alAbrirFavoritos,
+    required this.alAbrirSolicitudes,
     required this.alCerrarSesion,
   });
 
   final Usuario? usuario;
   final VoidCallback alAbrirPerfil;
   final VoidCallback alAbrirFavoritos;
+  final VoidCallback alAbrirSolicitudes;
   final VoidCallback alCerrarSesion;
 
   @override
@@ -534,6 +547,18 @@ class _BarraSuperior extends StatelessWidget {
                     ],
                   ),
                 ),
+                // Las solicitudes de compra solo las reciben los productores.
+                if (u.esProductor)
+                  PopupMenuItem<void>(
+                    onTap: alAbrirSolicitudes,
+                    child: const Row(
+                      children: [
+                        Icon(LucideIcons.inbox, size: 20),
+                        SizedBox(width: 10),
+                        Flexible(child: Text('Solicitudes')),
+                      ],
+                    ),
+                  ),
               ],
               PopupMenuItem<void>(
                 onTap: alAbrirFavoritos,
