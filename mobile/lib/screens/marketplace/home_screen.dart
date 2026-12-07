@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/categoria.dart';
 import '../../models/publicacion.dart';
 import '../../models/usuario.dart';
+import '../../services/alertas_service.dart';
 import '../../services/api_exception.dart';
 import '../../services/auth_service.dart';
 import '../../services/publicaciones_service.dart';
@@ -13,8 +14,10 @@ import '../../theme/app_theme.dart';
 import '../../utils/categorias.dart';
 import '../../utils/formato.dart';
 import '../../widgets/auth/partes_auth.dart';
+import '../../widgets/campanita.dart';
 import '../../widgets/categoria_chip.dart';
 import '../../widgets/publicacion_card.dart';
+import '../alertas/alertas_screen.dart';
 import '../auth/login_screen.dart';
 import '../favoritos/favoritos_screen.dart';
 import '../perfil/perfil_screen.dart';
@@ -30,19 +33,30 @@ const esperaBusqueda = Duration(milliseconds: 400);
 /// saludo según el rol, buscador, categorías, lo que pide el Plan Nutrir
 /// (productores), sugeridos y el catálogo. Se actualiza tirando hacia abajo.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.usuario, this.auth, this.servicio});
+  const HomeScreen({
+    super.key,
+    this.usuario,
+    this.auth,
+    this.servicio,
+    this.alertas,
+  });
 
   /// Si viene del login ya se conoce; con una sesión guardada se pide a la API.
   final Usuario? usuario;
   final AuthService? auth;
   final PublicacionesService? servicio;
+  final AlertasService? alertas;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late final AuthService _auth = widget.auth ?? AuthService();
+  late final AlertasService _alertas = widget.alertas ?? AlertasService();
+
+  /// El número del globito de la campanita (KAN-138).
+  int _noLeidas = 0;
   late final PublicacionesService _servicio =
       widget.servicio ?? PublicacionesService();
   final _busqueda = TextEditingController();
@@ -77,15 +91,46 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_alDesplazar);
+    WidgetsBinding.instance.addObserver(this);
     _cargarTodo();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _espera?.cancel();
     _scroll.dispose();
     _busqueda.dispose();
     super.dispose();
+  }
+
+  /// Al volver a la app (estaba en segundo plano), el globito se pone al
+  /// día: mientras tanto pudo llegar una notificación.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado == AppLifecycleState.resumed) _actualizarNoLeidas();
+  }
+
+  /// Cuenta las notificaciones sin leer. Se pide al abrir el inicio, al
+  /// tirar para actualizar, al volver de otra pantalla y al volver a la app
+  /// (no cada tantos segundos como la web: en el celular gasta batería y
+  /// datos). Si falla, el globito queda como estaba: no es para avisar.
+  Future<void> _actualizarNoLeidas() async {
+    try {
+      final cantidad = await _alertas.cantidadNoLeidas();
+      if (mounted) setState(() => _noLeidas = cantidad);
+    } on ApiException {
+      // Sin conexión o sesión vencida: lo resuelve la carga del inicio.
+    }
+  }
+
+  void _abrirAlertas() => _irA(AlertasScreen(servicio: _alertas, auth: _auth));
+
+  /// Abre [pantalla] y, al volver, actualiza el globito de la campanita.
+  Future<void> _irA(Widget pantalla) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => pantalla));
+    if (mounted) _actualizarNoLeidas();
   }
 
   /// Todo el inicio (al abrir y al tirar para actualizar). Si falla algo
@@ -93,6 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// el catálogo, se avisa.
   Future<void> _cargarTodo() async {
     final pedido = ++_pedido;
+    _actualizarNoLeidas();
     setState(() {
       _cargando = _publicaciones.isEmpty;
       _error = null;
@@ -229,59 +275,38 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _abrir(Publicacion publicacion) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PublicacionDetailScreen(
-          id: publicacion.id,
-          inicial: publicacion,
-          servicio: _servicio,
-          usuario: _usuario,
-          auth: _auth,
-        ),
+    _irA(
+      PublicacionDetailScreen(
+        id: publicacion.id,
+        inicial: publicacion,
+        servicio: _servicio,
+        usuario: _usuario,
+        auth: _auth,
       ),
     );
   }
 
   void _abrirFavoritos() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => FavoritosScreen(
-          servicio: _servicio,
-          usuario: _usuario,
-          auth: _auth,
-        ),
-      ),
-    );
+    _irA(FavoritosScreen(servicio: _servicio, usuario: _usuario, auth: _auth));
   }
 
   void _abrirMisSolicitudes() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => MisSolicitudesScreen(usuario: _usuario, auth: _auth),
-      ),
-    );
+    _irA(MisSolicitudesScreen(usuario: _usuario, auth: _auth));
   }
 
   void _abrirSolicitudes() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            SolicitudesRecibidasScreen(usuario: _usuario, auth: _auth),
-      ),
-    );
+    _irA(SolicitudesRecibidasScreen(usuario: _usuario, auth: _auth));
   }
 
   void _abrirPerfil() {
     final usuario = _usuario;
     if (usuario == null) return;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PerfilScreen(
-          usuario: usuario,
-          auth: _auth,
-          alCerrarSesion: _cerrarSesion,
-          alEliminarCuenta: _cuentaEliminada,
-        ),
+    _irA(
+      PerfilScreen(
+        usuario: usuario,
+        auth: _auth,
+        alCerrarSesion: _cerrarSesion,
+        alEliminarCuenta: _cuentaEliminada,
       ),
     );
   }
@@ -332,6 +357,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   alAbrirFavoritos: _abrirFavoritos,
                   alAbrirSolicitudes: _abrirSolicitudes,
                   alAbrirMisSolicitudes: _abrirMisSolicitudes,
+                  noLeidas: _noLeidas,
+                  alAbrirAlertas: _abrirAlertas,
                   alCerrarSesion: _cerrarSesion,
                 ),
               ),
@@ -491,6 +518,8 @@ class _BarraSuperior extends StatelessWidget {
     required this.alAbrirFavoritos,
     required this.alAbrirSolicitudes,
     required this.alAbrirMisSolicitudes,
+    required this.noLeidas,
+    required this.alAbrirAlertas,
     required this.alCerrarSesion,
   });
 
@@ -499,6 +528,8 @@ class _BarraSuperior extends StatelessWidget {
   final VoidCallback alAbrirFavoritos;
   final VoidCallback alAbrirSolicitudes;
   final VoidCallback alAbrirMisSolicitudes;
+  final int noLeidas;
+  final VoidCallback alAbrirAlertas;
   final VoidCallback alCerrarSesion;
 
   @override
@@ -514,8 +545,17 @@ class _BarraSuperior extends StatelessWidget {
             excludeFromSemantics: true,
           ),
           const SizedBox(width: 8),
-          Text('AgroConnect', style: Theme.of(context).textTheme.titleLarge),
-          const Spacer(),
+          // Con la letra agrandada, el nombre cede lugar a la campanita y al
+          // menú (que no pueden achicarse).
+          Expanded(
+            child: Text(
+              'AgroConnect',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          Campanita(noLeidas: noLeidas, alTocar: alAbrirAlertas),
           // Aunque no se hayan podido cargar los datos (sin conexión), el
           // menú está, así siempre se puede cerrar la sesión.
           PopupMenuButton<void>(
