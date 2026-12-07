@@ -2,7 +2,8 @@ import '../models/solicitud_compra.dart';
 import 'api_client.dart';
 
 /// Solicitudes de compra directa: mandar una (KAN-120) y, para el
-/// productor, ver las recibidas y responderlas (KAN-155).
+/// productor, ver las recibidas y responderlas (KAN-155), y ver las que
+/// uno mandó (KAN-328).
 class SolicitudesCompraService {
   SolicitudesCompraService({ApiClient? api}) : _api = api ?? ApiClient();
 
@@ -38,6 +39,16 @@ class SolicitudesCompraService {
     final respuesta = await _api.get(
       '/solicitudes-compra/recibidas',
       query: {'estado': estado, 'page': '$pagina'},
+    ) as Map<String, dynamic>;
+    return PaginaSolicitudes.fromJson(respuesta);
+  }
+
+  /// Las solicitudes que mandó el usuario (KAN-328), de la más nueva a la
+  /// más vieja y de todos los estados, de a páginas.
+  Future<PaginaSolicitudes> enviadas({int pagina = 1}) async {
+    final respuesta = await _api.get(
+      '/solicitudes-compra/enviadas',
+      query: {'page': '$pagina'},
     ) as Map<String, dynamic>;
     return PaginaSolicitudes.fromJson(respuesta);
   }

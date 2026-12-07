@@ -19,6 +19,7 @@ import '../auth/login_screen.dart';
 import '../favoritos/favoritos_screen.dart';
 import '../perfil/perfil_screen.dart';
 import '../publicaciones/publicacion_detail_screen.dart';
+import '../solicitudes/mis_solicitudes_screen.dart';
 import '../solicitudes/solicitudes_recibidas_screen.dart';
 
 /// Cuánto espera el buscador a que se deje de escribir antes de buscar (como
@@ -253,6 +254,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _abrirMisSolicitudes() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MisSolicitudesScreen(usuario: _usuario, auth: _auth),
+      ),
+    );
+  }
+
   void _abrirSolicitudes() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -322,6 +331,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   alAbrirPerfil: _abrirPerfil,
                   alAbrirFavoritos: _abrirFavoritos,
                   alAbrirSolicitudes: _abrirSolicitudes,
+                  alAbrirMisSolicitudes: _abrirMisSolicitudes,
                   alCerrarSesion: _cerrarSesion,
                 ),
               ),
@@ -480,6 +490,7 @@ class _BarraSuperior extends StatelessWidget {
     required this.alAbrirPerfil,
     required this.alAbrirFavoritos,
     required this.alAbrirSolicitudes,
+    required this.alAbrirMisSolicitudes,
     required this.alCerrarSesion,
   });
 
@@ -487,6 +498,7 @@ class _BarraSuperior extends StatelessWidget {
   final VoidCallback alAbrirPerfil;
   final VoidCallback alAbrirFavoritos;
   final VoidCallback alAbrirSolicitudes;
+  final VoidCallback alAbrirMisSolicitudes;
   final VoidCallback alCerrarSesion;
 
   @override
@@ -556,6 +568,18 @@ class _BarraSuperior extends StatelessWidget {
                         Icon(LucideIcons.inbox, size: 20),
                         SizedBox(width: 10),
                         Flexible(child: Text('Solicitudes')),
+                      ],
+                    ),
+                  ),
+                // Las que mandó: todos compran menos el admin (modera).
+                if (!u.esAdmin)
+                  PopupMenuItem<void>(
+                    onTap: alAbrirMisSolicitudes,
+                    child: const Row(
+                      children: [
+                        Icon(LucideIcons.shoppingBag, size: 20),
+                        SizedBox(width: 10),
+                        Flexible(child: Text('Mis solicitudes')),
                       ],
                     ),
                   ),

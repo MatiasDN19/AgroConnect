@@ -45,4 +45,5 @@ class Usuario {
 
   bool get esProductor => rol == Roles.productor;
   bool get esComprador => rol == Roles.comprador;
+  bool get esAdmin => rol == Roles.admin;
 }

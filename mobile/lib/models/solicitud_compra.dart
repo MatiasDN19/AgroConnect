@@ -1,3 +1,5 @@
+import 'publicacion.dart' show urlDeFoto;
+
 /// Una solicitud de compra (SolicitudCompraResource en Laravel), o la última
 /// del usuario en una publicación (`mi_solicitud` del detalle, que solo trae
 /// el estado y la fecha).
@@ -11,11 +13,13 @@ class SolicitudCompra {
     this.actualizada,
     this.publicacion,
     this.comprador,
+    this.productor,
   });
 
   factory SolicitudCompra.fromJson(Map<String, dynamic> json) {
     final publicacion = json['publicacion'];
     final comprador = json['comprador'];
+    final productor = json['productor'];
     final actualizada = json['updated_at'];
     final mensaje = json['mensaje'];
     return SolicitudCompra(
@@ -32,6 +36,9 @@ class SolicitudCompra {
           : null,
       comprador: comprador is Map<String, dynamic>
           ? CompradorDeSolicitud.fromJson(comprador)
+          : null,
+      productor: productor is Map<String, dynamic>
+          ? ProductorDeSolicitud.fromJson(productor)
           : null,
     );
   }
@@ -58,6 +65,9 @@ class SolicitudCompra {
   /// Quién la pidió, visto por el productor en las recibidas.
   final CompradorDeSolicitud? comprador;
 
+  /// A quién se la pidió, visto por el comprador en las enviadas.
+  final ProductorDeSolicitud? productor;
+
   /// Con una pendiente se espera la respuesta: la API no deja mandar otra.
   bool get estaPendiente => estado == pendiente;
 }
@@ -70,20 +80,32 @@ class PublicacionDeSolicitud {
     required this.titulo,
     required this.precio,
     required this.unidad,
+    this.portadaUrl,
   });
 
-  factory PublicacionDeSolicitud.fromJson(Map<String, dynamic> json) =>
-      PublicacionDeSolicitud(
-        id: json['id'] as int,
-        titulo: json['titulo'] as String? ?? '',
-        precio: _numero(json['precio']) ?? 0,
-        unidad: json['unidad'] as String? ?? '',
-      );
+  factory PublicacionDeSolicitud.fromJson(Map<String, dynamic> json) {
+    // La portada se arma desde la `ruta` de la primera foto, como en el resto
+    // de la app: la `url` que manda la API usa el APP_URL del servidor, que
+    // en local es "localhost" y el celular no lo alcanza.
+    final fotos = json['fotos'];
+    final primera = fotos is List && fotos.isNotEmpty ? fotos.first : null;
+    final ruta = primera is Map ? primera['ruta'] : null;
+    return PublicacionDeSolicitud(
+      id: json['id'] as int,
+      titulo: json['titulo'] as String? ?? '',
+      precio: _numero(json['precio']) ?? 0,
+      unidad: json['unidad'] as String? ?? '',
+      portadaUrl: ruta is String ? urlDeFoto(ruta) : null,
+    );
+  }
 
   final int id;
   final String titulo;
   final double precio;
   final String unidad;
+
+  /// La primera foto (solo viene en las enviadas; null si no tiene fotos).
+  final String? portadaUrl;
 }
 
 /// El comprador de una solicitud recibida. El teléfono y el email la API los
@@ -111,6 +133,36 @@ class CompradorDeSolicitud {
   final int id;
   final String nombre;
   final String? email;
+  final String? telefono;
+}
+
+/// El productor de una solicitud enviada. El teléfono la API lo manda
+/// recién cuando la aceptó (antes es null).
+class ProductorDeSolicitud {
+  const ProductorDeSolicitud({
+    required this.id,
+    required this.nombre,
+    this.socio = false,
+    this.telefono,
+  });
+
+  factory ProductorDeSolicitud.fromJson(Map<String, dynamic> json) {
+    final telefono = json['telefono'];
+    return ProductorDeSolicitud(
+      id: json['id'] as int,
+      nombre: json['name'] as String? ?? '',
+      socio: json['socio_validado'] == true,
+      telefono: telefono is String && telefono.trim().isNotEmpty
+          ? telefono
+          : null,
+    );
+  }
+
+  final int id;
+  final String nombre;
+
+  /// Socio validado del Consorcio.
+  final bool socio;
   final String? telefono;
 }
 

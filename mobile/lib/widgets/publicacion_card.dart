@@ -43,7 +43,7 @@ class PublicacionCard extends StatelessWidget {
                 children: [
                   _Portada(publicacion: p),
                   if (p.productor.esSocio)
-                    const Positioned(top: 8, left: 8, child: _InsigniaSocio()),
+                    const Positioned(top: 8, left: 8, child: InsigniaSocio()),
                 ],
               ),
             ),
@@ -152,8 +152,9 @@ class _SinFoto extends StatelessWidget {
   }
 }
 
-class _InsigniaSocio extends StatelessWidget {
-  const _InsigniaSocio();
+/// "Socio" del Consorcio: en la tarjeta y en "Mis solicitudes".
+class InsigniaSocio extends StatelessWidget {
+  const InsigniaSocio({super.key});
 
   @override
   Widget build(BuildContext context) {
