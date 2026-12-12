@@ -10,6 +10,7 @@ import 'package:agroconnect/screens/auth/login_screen.dart';
 import 'package:agroconnect/screens/favoritos/favoritos_screen.dart';
 import 'package:agroconnect/screens/marketplace/home_screen.dart';
 import 'package:agroconnect/screens/publicaciones/publicacion_detail_screen.dart';
+import 'package:agroconnect/screens/publicaciones/publicacion_form_screen.dart';
 import 'package:agroconnect/services/alertas_service.dart';
 import 'package:agroconnect/services/api_client.dart';
 import 'package:agroconnect/services/auth_service.dart';
@@ -247,7 +248,12 @@ void main() {
     expect(find.text('Verduras'), findsWidgets);
     expect(find.text('Este mes el Plan Nutrir necesita…'), findsOneWidget);
     expect(find.text('800 kg'), findsOneWidget);
-    expect(find.text('Sugeridos para vos'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Sugeridos para vos'),
+      100,
+      scrollable: _principal,
+    );
 
     await tester.scrollUntilVisible(
       find.text('Zapallo criollo'),
@@ -259,6 +265,46 @@ void main() {
       find.textContaining(r'$ 1.500,00 / kg', findRichText: true),
       findsWidgets,
     );
+  });
+
+  testWidgets('el productor publica desde el banner (KAN-97)', (tester) async {
+    comoCelular(tester);
+    await tester.pumpWidget(_inicio(_productor, _servidor().api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nueva publicación'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PublicacionFormScreen), findsOneWidget);
+    expect(find.text('Cebolla'), findsNothing);
+  });
+
+  testWidgets('publicar lo que pide el Plan Nutrir lo lleva completado', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    await tester.pumpWidget(_inicio(_productor, _servidor().api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Publicar Cebolla'));
+    await tester.pumpAndSettle();
+    await tester.pump(esperaPrecios);
+    await tester.pumpAndSettle();
+    expect(find.byType(PublicacionFormScreen), findsOneWidget);
+    expect(find.text('Cebolla'), findsOneWidget);
+  });
+
+  testWidgets('"Mis publicaciones" está en el menú, solo del productor', (
+    tester,
+  ) async {
+    comoCelular(tester);
+    for (final (usuario, cantidad) in [(_productor, 1), (_comprador, 0)]) {
+      await tester.pumpWidget(_inicio(usuario, _servidor().api));
+      await tester.pumpAndSettle();
+      expect(find.text('Nueva publicación'), findsNWidgets(cantidad));
+      await tester.tap(find.byTooltip('Tu cuenta'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mis publicaciones'), findsNWidgets(cantidad));
+      // Se desarma, para arrancar de cero con el otro.
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('el comprador no ve el Plan Nutrir y no se lo pide a la API', (

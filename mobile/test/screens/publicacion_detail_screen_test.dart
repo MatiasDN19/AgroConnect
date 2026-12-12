@@ -98,12 +98,13 @@ Widget _pantalla(
   PublicacionesService servicio, {
   Publicacion? inicial,
   int? usuarioId,
+  String rol = Roles.comprador,
 }) => app(
   PublicacionDetailScreen(
     id: 4,
     inicial: inicial,
     servicio: servicio,
-    usuario: usuarioDePrueba(usuarioId),
+    usuario: usuarioDePrueba(usuarioId, rol: rol),
   ),
 );
 
@@ -1148,6 +1149,7 @@ void main() {
       WidgetTester tester,
       Map<String, dynamic> cambios, {
       int usuarioId = 7,
+      String rol = Roles.comprador,
     }) async {
       comoCelular(tester);
       final base = _detalle();
@@ -1168,6 +1170,7 @@ void main() {
                   }),
           ),
           usuarioId: usuarioId,
+          rol: rol,
         ),
       );
       await tester.pumpAndSettle();
@@ -1218,6 +1221,34 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    for (final (quien, usuarioId, rol, cantidad) in [
+      ('el dueño', 3, Roles.productor, 1),
+      ('un admin', 1, Roles.admin, 1),
+      ('otro', 7, Roles.comprador, 0),
+    ]) {
+      testWidgets('$quien ${cantidad == 1 ? 'puede' : 'no puede'} editarla y '
+          'cambiarle el estado (KAN-107)', (tester) async {
+        await abrir(tester, {}, usuarioId: usuarioId, rol: rol);
+        for (final accion in ['Editar', 'Pausar', 'Marcar como vendida']) {
+          expect(find.text(accion), findsNWidgets(cantidad));
+        }
+      });
+    }
+
+    testWidgets('bloqueada: el dueño ve el motivo y no la puede tocar', (
+      tester,
+    ) async {
+      await abrir(tester, {
+        'estado': 'bloqueada',
+        'motivo_bloqueo': 'Datos falsos.',
+      }, usuarioId: 3);
+      expect(
+        find.text('La bloqueó un administrador. Motivo: Datos falsos.'),
+        findsOneWidget,
+      );
+      expect(find.text('Editar'), findsNothing);
     });
 
     testWidgets('recuerda que ya la había denunciado', (tester) async {

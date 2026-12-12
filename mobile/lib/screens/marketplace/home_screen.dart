@@ -23,7 +23,9 @@ import '../auth/login_screen.dart';
 import '../auth/verificar_email_screen.dart';
 import '../favoritos/favoritos_screen.dart';
 import '../perfil/perfil_screen.dart';
+import '../publicaciones/mis_publicaciones_screen.dart';
 import '../publicaciones/publicacion_detail_screen.dart';
+import '../publicaciones/publicacion_form_screen.dart';
 import '../solicitudes/mis_solicitudes_screen.dart';
 import '../solicitudes/solicitudes_recibidas_screen.dart';
 
@@ -331,6 +333,44 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// "Nueva publicación" (KAN-97). Desde el Plan Nutrir, con el producto que
+  /// piden ya completado. Al publicar, el catálogo se actualiza.
+  Future<void> _publicar([DemandaPlanNutrir? demanda]) async {
+    final nueva = await Navigator.of(context).push(
+      MaterialPageRoute<Publicacion>(
+        builder: (_) => PublicacionFormScreen(
+          precarga: demanda,
+          servicio: _servicio,
+          usuario: _usuario,
+          auth: _auth,
+        ),
+      ),
+    );
+    if (!mounted || nueva == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('¡Listo! Publicaste “${nueva.titulo}”.'),
+          action: SnackBarAction(label: 'Ver', onPressed: () => _abrir(nueva)),
+          persist: false, // con una acción, si no, queda fijo
+        ),
+      );
+    _cargarTodo();
+  }
+
+  /// Al volver se actualiza el catálogo: pudo pausar o editar alguna.
+  Future<void> _abrirMisPublicaciones() async {
+    await _irA(
+      MisPublicacionesScreen(
+        servicio: _servicio,
+        usuario: _usuario,
+        auth: _auth,
+      ),
+    );
+    if (mounted) _cargarTodo();
+  }
+
   void _abrirFavoritos() {
     _irA(FavoritosScreen(servicio: _servicio, usuario: _usuario, auth: _auth));
   }
@@ -416,6 +456,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   usuario: usuario,
                   alAbrirPerfil: _abrirPerfil,
                   alAbrirFavoritos: _abrirFavoritos,
+                  alAbrirMisPublicaciones: _abrirMisPublicaciones,
                   alAbrirSolicitudes: _abrirSolicitudes,
                   alAbrirMisSolicitudes: _abrirMisSolicitudes,
                   noLeidas: _noLeidas,
@@ -429,7 +470,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   child: _AvisoEmail(alTocar: _verificarEmail),
                 ),
               if (usuario != null)
-                SliverToBoxAdapter(child: _BannerBienvenida(usuario: usuario)),
+                SliverToBoxAdapter(
+                  child: _BannerBienvenida(
+                    usuario: usuario,
+                    alPublicar: _publicar,
+                  ),
+                ),
               SliverToBoxAdapter(
                 child: _Buscador(controller: _busqueda, alCambiar: _alEscribir),
               ),
@@ -442,7 +488,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                 ),
               if (_demanda.isNotEmpty && !buscando && _categoriaId == null)
-                SliverToBoxAdapter(child: _PlanNutrir(demanda: _demanda)),
+                SliverToBoxAdapter(
+                  child: _PlanNutrir(demanda: _demanda, alPublicar: _publicar),
+                ),
               if (_sugeridas.isNotEmpty && !buscando && _categoriaId == null)
                 SliverToBoxAdapter(
                   child: _Sugeridos(sugeridas: _sugeridas, alAbrir: _abrir),
@@ -590,6 +638,7 @@ class _BarraSuperior extends StatelessWidget {
     required this.usuario,
     required this.alAbrirPerfil,
     required this.alAbrirFavoritos,
+    required this.alAbrirMisPublicaciones,
     required this.alAbrirSolicitudes,
     required this.alAbrirMisSolicitudes,
     required this.noLeidas,
@@ -601,6 +650,7 @@ class _BarraSuperior extends StatelessWidget {
   final Usuario? usuario;
   final VoidCallback alAbrirPerfil;
   final VoidCallback alAbrirFavoritos;
+  final VoidCallback alAbrirMisPublicaciones;
   final VoidCallback alAbrirSolicitudes;
   final VoidCallback alAbrirMisSolicitudes;
   final int noLeidas;
@@ -675,8 +725,18 @@ class _BarraSuperior extends StatelessWidget {
                     ],
                   ),
                 ),
-                // Las solicitudes de compra solo las reciben los productores.
-                if (u.esProductor)
+                // Publicar y recibir solicitudes, solo los productores.
+                if (u.esProductor) ...[
+                  PopupMenuItem<void>(
+                    onTap: alAbrirMisPublicaciones,
+                    child: const Row(
+                      children: [
+                        Icon(LucideIcons.package, size: 20),
+                        SizedBox(width: 10),
+                        Flexible(child: Text('Mis publicaciones')),
+                      ],
+                    ),
+                  ),
                   PopupMenuItem<void>(
                     onTap: alAbrirSolicitudes,
                     child: Row(
@@ -699,6 +759,7 @@ class _BarraSuperior extends StatelessWidget {
                       ],
                     ),
                   ),
+                ],
                 // Las que mandó: todos compran menos el admin (modera).
                 if (!u.esAdmin)
                   PopupMenuItem<void>(
@@ -758,9 +819,10 @@ class _BarraSuperior extends StatelessWidget {
 }
 
 class _BannerBienvenida extends StatelessWidget {
-  const _BannerBienvenida({required this.usuario});
+  const _BannerBienvenida({required this.usuario, required this.alPublicar});
 
   final Usuario usuario;
+  final VoidCallback alPublicar;
 
   @override
   Widget build(BuildContext context) {
@@ -795,6 +857,19 @@ class _BannerBienvenida extends StatelessWidget {
               bajada,
               style: const TextStyle(color: Colors.white, height: 1.4),
             ),
+            if (usuario.esProductor) ...[
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: alPublicar,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.ambar,
+                  foregroundColor: const Color(0xFF451A03), // amber-950
+                  minimumSize: const Size(0, 46),
+                ),
+                icon: const Icon(LucideIcons.plus, size: 20),
+                label: const Text('Nueva publicación'),
+              ),
+            ],
           ],
         ),
       ),
@@ -881,9 +956,10 @@ class _Categorias extends StatelessWidget {
 }
 
 class _PlanNutrir extends StatelessWidget {
-  const _PlanNutrir({required this.demanda});
+  const _PlanNutrir({required this.demanda, required this.alPublicar});
 
   final List<DemandaPlanNutrir> demanda;
+  final ValueChanged<DemandaPlanNutrir> alPublicar;
 
   @override
   Widget build(BuildContext context) {
@@ -945,6 +1021,15 @@ class _PlanNutrir extends StatelessWidget {
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           color: AppColors.exito,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Publicar ${d.producto}',
+                        onPressed: () => alPublicar(d),
+                        icon: const Icon(
+                          LucideIcons.circlePlus,
+                          size: 22,
+                          color: AppColors.azulProfundo,
                         ),
                       ),
                     ],
