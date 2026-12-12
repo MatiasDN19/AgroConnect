@@ -74,6 +74,8 @@ class _AvisoVerificarEmailState extends State<AvisoVerificarEmail> {
         border: Border.all(color: const Color(0xFFFDE68A)), // amber-200
       ),
       child: Column(
+        // En una hoja, que ocupe lo justo y no se estire hasta abajo.
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(

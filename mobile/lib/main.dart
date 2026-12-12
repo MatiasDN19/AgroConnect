@@ -2,7 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/bienvenida_screen.dart';
+import 'services/api_client.dart';
 import 'theme/app_theme.dart';
+import 'utils/sesion_perdida.dart';
 
 /// Punto de entrada de la app: Flutter llama a main() al abrirla.
 void main() {
@@ -11,6 +13,7 @@ void main() {
   // y de la de navegación (◁ ○ |||), que quedan transparentes. Sin esto, la de
   // abajo se ve negra y corta el fondo. SafeArea evita tapar contenido.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  ApiClient.alPerderSesion = volverAlLogin;
   runApp(const AgroConnectApp());
 }
 
@@ -26,6 +29,8 @@ class AgroConnectApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'AgroConnect',
+      navigatorKey: claveNavegador,
+      scaffoldMessengerKey: claveAvisos,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.claro,
       home: home ?? const BienvenidaScreen(),
