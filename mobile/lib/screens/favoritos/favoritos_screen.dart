@@ -156,6 +156,7 @@ class _FavoritosScreenState extends State<FavoritosScreen> {
     avisos.showSnackBar(
       SnackBar(
         content: Text('Sacaste "${publicacion.titulo}" de tus favoritos.'),
+        persist: false, // con una acción, si no, queda fijo
         action: SnackBarAction(
           label: 'Deshacer',
           onPressed: () => _deshacer(publicacion, indice),
