@@ -68,9 +68,12 @@ function tokenXsrf(): string {
     return cookie ? decodeURIComponent(cookie.split('=')[1]) : '';
 }
 
-// Pide solo el número del globito (y el flash fresco, ver Campanita).
+// Pide solo los números del navbar: el globito (y el flash fresco, ver Campanita).
 export function actualizarContador() {
-    router.reload({ only: ['alertas_no_leidas', 'flash'], async: true });
+    router.reload({
+        only: ['alertas_no_leidas', 'solicitudes_pendientes', 'flash'],
+        async: true,
+    });
 }
 
 // Marca todas las no leídas del usuario en un solo pedido (endpoint de KAN-348).

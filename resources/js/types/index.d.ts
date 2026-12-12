@@ -53,6 +53,8 @@ export interface Resena {
     comentario: string | null;
     created_at: string;
     usuario: Pick<User, 'id' | 'name'>;
+    // Si quien reseña le compró esta publicación por AgroConnect (KAN-304).
+    compra_verificada?: boolean;
 }
 
 export type EstadoDenuncia = 'pendiente' | 'revisada' | 'descartada';
@@ -105,6 +107,8 @@ export type PageProps<
     } | null;
     // Cantidad de alertas sin leer del usuario logueado (KAN-248); 0 para invitados.
     alertas_no_leidas?: number;
+    // Solicitudes de compra por responder del productor (KAN-275); 0 para el resto.
+    solicitudes_pendientes?: number;
     // Datos públicos de contacto que carga el admin en Configuración (KAN-224/225).
     // Vacíos (null o "") hasta que se carguen: no hay datos de ejemplo.
     contacto: ContactoPlataforma;
