@@ -53,6 +53,15 @@ class SolicitudesCompraService {
     return PaginaSolicitudes.fromJson(respuesta);
   }
 
+  /// Cuántas tiene por responder el productor, para el globito del menú
+  /// (KAN-334).
+  Future<int> cantidadPendientes() async {
+    final respuesta = await _api.get(
+      '/solicitudes-compra/pendientes/cantidad',
+    ) as Map<String, dynamic>;
+    return (respuesta['pendientes'] as num?)?.toInt() ?? 0;
+  }
+
   /// Acepta o rechaza ([estado] es [SolicitudCompra.aceptada] o
   /// [SolicitudCompra.rechazada]) una solicitud pendiente. Al aceptar, la API
   /// descuenta la cantidad del stock y devuelve el contacto del comprador.

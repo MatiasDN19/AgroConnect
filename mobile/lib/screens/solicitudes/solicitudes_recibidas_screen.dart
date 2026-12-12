@@ -39,6 +39,7 @@ class SolicitudesRecibidasScreen extends StatelessWidget {
     (estado: SolicitudCompra.pendiente, nombre: 'Pendientes'),
     (estado: SolicitudCompra.aceptada, nombre: 'Aceptadas'),
     (estado: SolicitudCompra.rechazada, nombre: 'Rechazadas'),
+    (estado: SolicitudCompra.cancelada, nombre: 'Canceladas'),
   ];
 
   @override
@@ -50,6 +51,9 @@ class SolicitudesRecibidasScreen extends StatelessWidget {
         appBar: AppBar(
           title: const Text('Solicitudes recibidas'),
           bottom: TabBar(
+            // Cuatro no entran en un celular: se deslizan.
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
             tabs: [for (final p in _pestanas) Tab(text: p.nombre)],
           ),
         ),
@@ -513,6 +517,15 @@ class _TarjetaSolicitud extends StatelessWidget {
             style: const TextStyle(color: AppColors.texto2, fontSize: 13),
           ),
         ];
+      case SolicitudCompra.cancelada:
+        return [
+          const SizedBox(height: 10),
+          Text(
+            'El comprador la canceló el '
+            '${formatearFecha(s.actualizada ?? s.fecha)}.',
+            style: const TextStyle(color: AppColors.texto2, fontSize: 13),
+          ),
+        ];
       default:
         return const [];
     }
@@ -682,6 +695,10 @@ class _SinSolicitudes extends StatelessWidget {
       SolicitudCompra.aceptada => (
         'Todavía no aceptaste solicitudes.',
         'Las que aceptes quedan acá, con el contacto del comprador.',
+      ),
+      SolicitudCompra.cancelada => (
+        'Ningún comprador canceló una solicitud.',
+        'Si alguien se arrepiente antes de que respondas, aparece acá.',
       ),
       _ => ('No rechazaste solicitudes.', 'Las que rechaces van a quedar acá.'),
     };

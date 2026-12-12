@@ -1,3 +1,5 @@
+import 'package:agroconnect/screens/auth/verificar_email_screen.dart';
+
 import 'dart:convert';
 
 import 'package:agroconnect/screens/perfil/eliminar_cuenta_screen.dart';
@@ -12,6 +14,7 @@ import 'package:agroconnect/services/alertas_service.dart';
 import 'package:agroconnect/services/api_client.dart';
 import 'package:agroconnect/services/auth_service.dart';
 import 'package:agroconnect/services/publicaciones_service.dart';
+import 'package:agroconnect/services/solicitudes_compra_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -59,6 +62,7 @@ Map<String, dynamic> _pub(int id, String titulo, int categoriaId) => {
   int porPagina = 12,
   Map<String, Duration> demoraPorBusqueda = const {},
   List<Map<String, dynamic>>? alertas,
+  int pendientes = 0,
 }) {
   final pedidos = <http.Request>[];
   final cliente = MockClient((pedido) async {
@@ -174,6 +178,9 @@ Map<String, dynamic> _pub(int id, String titulo, int categoriaId) => {
       }
       return json({'data': alertas.firstWhere((a) => a['id'] == id)});
     }
+    if (ruta.endsWith('/solicitudes-compra/pendientes/cantidad')) {
+      return json({'pendientes': pendientes});
+    }
     if (ruta.endsWith('/alertas') && alertas != null) {
       return json({'data': alertas});
     }
@@ -195,6 +202,7 @@ Widget _inicio(Usuario usuario, ApiClient api) => app(
     auth: AuthService(api: api),
     servicio: PublicacionesService(api: api),
     alertas: AlertasService(api: api),
+    solicitudes: SolicitudesCompraService(api: api),
   ),
 );
 
@@ -632,6 +640,91 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(find.byTooltip('Notificaciones: 1 sin leer'), findsOneWidget);
+    });
+  });
+
+  group('menú, cercanía y aviso de email', () {
+    testWidgets('el productor ve cuántas solicitudes tiene (KAN-334)', (
+      tester,
+    ) async {
+      comoCelular(tester);
+      await tester.pumpWidget(
+        _inicio(_productor, _servidor(pendientes: 12).api),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Tu cuenta'));
+      await tester.pumpAndSettle();
+      expect(find.text('9+'), findsOneWidget);
+    });
+
+    testWidgets('el comprador no pide ese número', (tester) async {
+      comoCelular(tester);
+      final s = _servidor(pendientes: 3);
+      await tester.pumpWidget(_inicio(_comprador, s.api));
+      await tester.pumpAndSettle();
+      expect(
+        s.pedidos.where((p) => p.url.path.contains('pendientes')),
+        isEmpty,
+      );
+    });
+
+    testWidgets('más cercanas manda la ubicación redondeada (KAN-175)', (
+      tester,
+    ) async {
+      comoCelular(tester);
+      final s = _servidor();
+      await tester.pumpWidget(
+        _inicio(
+          const Usuario(
+            id: 4,
+            nombre: 'Carlos Gómez',
+            email: 'carlos@ejemplo.com',
+            rol: Roles.comprador,
+            ubicacion: (lat: -25.17654, lng: -58.11987),
+          ),
+          s.api,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Más cercanas'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Más cercanas'));
+      await tester.pumpAndSettle();
+
+      final ultimo = s.pedidos.lastWhere(
+        (p) => p.url.path.endsWith('/publicaciones'),
+      );
+      expect(ultimo.url.queryParameters['lat'], '-25.18');
+      expect(ultimo.url.queryParameters['lng'], '-58.12');
+    });
+
+    testWidgets('sin ubicación no se ofrece ordenar por cercanía', (
+      tester,
+    ) async {
+      comoCelular(tester);
+      await tester.pumpWidget(_inicio(_comprador, _servidor().api));
+      await tester.pumpAndSettle();
+      expect(find.text('Más cercanas', skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('sin verificar el email, el aviso lleva a hacerlo (KAN-330)', (
+      tester,
+    ) async {
+      comoCelular(tester);
+      await tester.pumpWidget(
+        _inicio(usuarioDePrueba(4, emailVerificado: false)!, _servidor().api),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Verificá tu email'));
+      await tester.pumpAndSettle();
+      expect(find.byType(VerificarEmailScreen), findsOneWidget);
+      await tester.tap(find.text('Ahora no'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
     });
   });
 }

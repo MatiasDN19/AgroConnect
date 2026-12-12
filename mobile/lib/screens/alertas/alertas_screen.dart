@@ -2,6 +2,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/alerta.dart';
+import '../../models/usuario.dart';
 import '../../services/alertas_service.dart';
 import '../../services/api_exception.dart';
 import '../../services/auth_service.dart';
@@ -9,16 +10,20 @@ import '../../theme/app_theme.dart';
 import '../../utils/formato.dart';
 import '../../widgets/auth/partes_auth.dart';
 import '../auth/login_screen.dart';
+import '../publicaciones/publicacion_detail_screen.dart';
+import '../solicitudes/mis_solicitudes_screen.dart';
+import '../solicitudes/solicitudes_recibidas_screen.dart';
 
 /// Las notificaciones (KAN-147), como la página /alertas de la web: de la
 /// más nueva a la más vieja, las no leídas resaltadas, un ícono según qué
-/// pasó y "Marcar todas como leídas". Tocar una la marca como leída; el
-/// globito de la campanita se recuenta al volver al inicio (KAN-138). Que
-/// además lleve a su destino es KAN-345.
+/// pasó y "Marcar todas como leídas". Tocar una la marca como leída y lleva a
+/// lo que cuenta (KAN-345); el globito de la campanita se recuenta al volver
+/// al inicio (KAN-138).
 class AlertasScreen extends StatefulWidget {
-  const AlertasScreen({super.key, this.servicio, this.auth});
+  const AlertasScreen({super.key, this.servicio, this.usuario, this.auth});
 
   final AlertasService? servicio;
+  final Usuario? usuario;
 
   /// Para volver al login si se venció la sesión.
   final AuthService? auth;
@@ -66,9 +71,36 @@ class _AlertasScreenState extends State<AlertasScreen> {
     });
   }
 
+  void _tocar(Alerta alerta) {
+    _marcarLeida(alerta);
+    final destino = _destino(alerta);
+    if (destino == null) return;
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => destino));
+  }
+
+  /// A dónde lleva cada una, como destinoAlerta() de la web. null si no hay a
+  /// dónde ir (un tipo nuevo, o la publicación ya no existe): solo se marca.
+  Widget? _destino(Alerta alerta) {
+    final publicacionId = alerta.publicacionId;
+    return switch (alerta.tipo) {
+      'nueva_solicitud_compra' || 'solicitud_compra_cancelada' =>
+        SolicitudesRecibidasScreen(usuario: widget.usuario, auth: widget.auth),
+      'solicitud_compra_aceptada' || 'solicitud_compra_rechazada' =>
+        MisSolicitudesScreen(usuario: widget.usuario, auth: widget.auth),
+      'nueva_resena' ||
+      'denuncia_resuelta' when publicacionId != null => PublicacionDetailScreen(
+        id: publicacionId,
+        usuario: widget.usuario,
+        auth: widget.auth,
+      ),
+      _ => null,
+    };
+  }
+
   /// Como en la web: se ve leída al instante y después se avisa al
   /// servidor; si falla, vuelve a quedar sin leer y se avisa.
-  Future<void> _tocar(Alerta alerta) async {
+  Future<void> _marcarLeida(Alerta alerta) async {
     if (alerta.leida) return;
     final avisos = ScaffoldMessenger.of(context);
     _marcarLocal({alerta.id}, leida: true);
@@ -254,6 +286,11 @@ const _estilos = {
     icono: LucideIcons.circleX,
     fondo: Color(0xFFFEF2F2), // red-50
     color: Color(0xFFDC2626), // red-600
+  ),
+  'solicitud_compra_cancelada': (
+    icono: LucideIcons.ban,
+    fondo: Color(0xFFF1F5F9), // slate-100
+    color: Color(0xFF475569), // slate-600
   ),
   'nueva_resena': (
     icono: LucideIcons.star,
