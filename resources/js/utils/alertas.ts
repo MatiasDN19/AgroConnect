@@ -28,7 +28,9 @@ export function destinoAlerta(alerta: Alerta): Destino | null {
 
     switch (alerta.tipo) {
         // Las solicitudes van a su sección: ahí está el estado y las acciones.
+        // La cancelada le llega al productor: también va a las recibidas.
         case 'nueva_solicitud_compra':
+        case 'solicitud_compra_cancelada':
             return {
                 url: route('solicitudes-compra.index'),
                 esPublicacion: false,
