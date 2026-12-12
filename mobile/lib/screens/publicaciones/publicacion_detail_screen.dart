@@ -21,6 +21,7 @@ import '../../widgets/hoja_denuncia.dart';
 import '../../widgets/hoja_solicitud_compra.dart';
 import '../../widgets/seccion_resenas.dart';
 import '../../widgets/whatsapp_button.dart';
+import '../productores/perfil_productor_screen.dart';
 
 /// Detalle de una publicación (KAN-118): galería, precio, stock, descripción
 /// y el productor con su teléfono. Arranca mostrando lo que ya se sabía por
@@ -30,8 +31,7 @@ import '../../widgets/whatsapp_button.dart';
 /// el menú ⋮ para denunciarla (KAN-133).
 /// Abajo, una barra fija para solicitar la compra (KAN-120).
 ///
-/// Se suman en sus tarjetas: localidad y distancia (KAN-335) y cambiar el
-/// estado (KAN-107).
+/// Se suma en su tarjeta: cambiar el estado (KAN-107).
 class PublicacionDetailScreen extends StatefulWidget {
   const PublicacionDetailScreen({
     super.key,
@@ -89,8 +89,7 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
   late final SolicitudesCompraService _solicitudes =
       widget.solicitudes ?? SolicitudesCompraService();
 
-  /// Si ya la denunció en esta visita. La API todavía no dice si había una
-  /// denuncia de antes (KAN-355): si la repite, el error lo explica.
+  /// Si ya la denunció: lo dice el detalle, o acaba de hacerlo acá.
   bool _yaDenuncio = false;
 
   int? get _usuarioId => widget.usuario?.id;
@@ -130,9 +129,8 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
           _publicacion = publicacion;
           _completa = true;
           _esFavorito = publicacion.esFavorito;
-          // Si la API no la manda todavía (KAN-355), se queda la que se
-          // mandó desde acá.
           _miSolicitud = publicacion.miSolicitud ?? _miSolicitud;
+          _yaDenuncio = _yaDenuncio || publicacion.yaDenunciada;
         });
       }
     } on NoEncontrado {
@@ -266,6 +264,19 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
         ),
       );
 
+  void _abrirProductor(int id) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PerfilProductorScreen(
+          id: id,
+          servicio: _servicio,
+          usuario: widget.usuario,
+          auth: widget.auth,
+        ),
+      ),
+    );
+  }
+
   /// La barra de compra, o null si no corresponde: al dueño y al admin no se
   /// les muestra; pausada o vendida, solo si ya había una solicitud (para
   /// ver en qué quedó), como la web.
@@ -369,6 +380,10 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
                 _Precio(publicacion: p),
                 const SizedBox(height: 6),
                 _StockYResenas(publicacion: p),
+                if (p.pausadaSinStock) ...[
+                  const SizedBox(height: 12),
+                  _AvisoSinStock(esDueno: _usuarioId == p.productor.id),
+                ],
                 if (_error != null) ...[
                   const SizedBox(height: 16),
                   AvisoError(_error!),
@@ -397,6 +412,7 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
                     child: _Productor(
                       publicacion: p,
                       esDueno: _usuarioId == p.productor.id,
+                      alAbrirPerfil: () => _abrirProductor(p.productor.id),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -740,6 +756,29 @@ class _StockYResenas extends StatelessWidget {
   }
 }
 
+/// La pausa automática (KAN-180/234), con el mismo texto que la web.
+class _AvisoSinStock extends StatelessWidget {
+  const _AvisoSinStock({required this.esDueno});
+
+  final bool esDueno;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB), // amber-50
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        'Esta publicación se pausó automáticamente por falta de stock.'
+        '${esDueno ? ' Al reponerlo vuelve a estar activa.' : ''}',
+        style: const TextStyle(color: Color(0xFF78350F)), // amber-900
+      ),
+    );
+  }
+}
+
 class _Seccion extends StatelessWidget {
   const _Seccion({required this.titulo, required this.child});
 
@@ -760,12 +799,27 @@ class _Seccion extends StatelessWidget {
 }
 
 class _Productor extends StatelessWidget {
-  const _Productor({required this.publicacion, required this.esDueno});
+  const _Productor({
+    required this.publicacion,
+    required this.esDueno,
+    required this.alAbrirPerfil,
+  });
 
   final Publicacion publicacion;
   final bool esDueno;
+  final VoidCallback alAbrirPerfil;
 
   Productor get productor => publicacion.productor;
+
+  /// "Laguna Naineck · a 12 km" (KAN-335): lo que haya, o null. Al dueño no se
+  /// le muestra la distancia (sería a sí mismo).
+  String? get _ubicacion {
+    final km = esDueno ? null : publicacion.distanciaKm;
+    final partes = [?productor.localidad, if (km != null) textoDistancia(km)];
+    if (partes.isEmpty) return null;
+    // Si solo está la distancia, arranca con mayúscula: "A 12 km".
+    return partes.join(' · ').replaceFirst(RegExp('^a '), 'A ');
+  }
 
   Future<void> _llamar(BuildContext context, String telefono) async {
     final numero = telefono.replaceAll(RegExp(r'[^\d+]'), '');
@@ -833,6 +887,7 @@ class _Productor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final telefono = productor.telefono;
+    final ubicacion = _ubicacion;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -874,12 +929,45 @@ class _Productor extends StatelessWidget {
                             color: Color(0xFF92400E), // amber-800
                           ),
                         ),
+                      if (ubicacion != null) ...[
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            const Icon(
+                              LucideIcons.mapPin,
+                              size: 14,
+                              color: AppColors.azulProfundo,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                ubicacion,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.texto2,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: alAbrirPerfil,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.azulProfundo,
+                  padding: EdgeInsets.zero,
+                ),
+                child: const Text('Ver perfil y otras publicaciones'),
+              ),
+            ),
+            const SizedBox(height: 4),
             _contacto(context, telefono),
           ],
         ),

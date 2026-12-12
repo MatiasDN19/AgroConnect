@@ -1,4 +1,5 @@
 import '../models/categoria.dart';
+import '../models/perfil_productor.dart';
 import '../models/publicacion.dart';
 import '../models/resena.dart';
 import 'api_client.dart';
@@ -11,10 +12,13 @@ class PublicacionesService {
 
   /// Una página del catálogo (12 publicaciones activas, los socios primero).
   /// [busqueda] la hace el servidor, en el título y la descripción (KAN-309).
+  /// Con [cerca], ordena por distancia a ese punto (KAN-175). Viaja redondeado
+  /// a 2 decimales (~1 km), como en la web: alcanza para ordenar.
   Future<PaginaPublicaciones> listar({
     int pagina = 1,
     int? categoriaId,
     String busqueda = '',
+    ({double lat, double lng})? cerca,
   }) async {
     final respuesta = await _api.get(
       '/publicaciones',
@@ -22,6 +26,10 @@ class PublicacionesService {
         'page': '$pagina',
         if (categoriaId != null) 'categoria_id': '$categoriaId',
         if (busqueda.trim().isNotEmpty) 'q': busqueda.trim(),
+        if (cerca != null) ...{
+          'lat': cerca.lat.toStringAsFixed(2),
+          'lng': cerca.lng.toStringAsFixed(2),
+        },
       },
     ) as Map<String, dynamic>;
     return PaginaPublicaciones.fromJson(respuesta);
@@ -33,6 +41,16 @@ class PublicacionesService {
     final respuesta =
         await _api.get('/publicaciones/$id') as Map<String, dynamic>;
     return Publicacion.fromJson(respuesta['data'] as Map<String, dynamic>);
+  }
+
+  /// El perfil público de un productor con una página de sus publicaciones
+  /// activas (KAN-327). Si ya no está, tira NoEncontrado.
+  Future<PerfilProductor> productor(int id, {int pagina = 1}) async {
+    final respuesta = await _api.get(
+      '/productores/$id',
+      query: {'page': '$pagina'},
+    ) as Map<String, dynamic>;
+    return PerfilProductor.fromJson(respuesta);
   }
 
   /// Las reseñas de una publicación, de la más nueva a la más vieja.

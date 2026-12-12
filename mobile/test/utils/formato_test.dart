@@ -72,10 +72,12 @@ void main() {
     expect(antes(const Duration(minutes: 5)), 'hace 5 minutos');
     expect(antes(const Duration(hours: 1)), 'hace 1 hora');
     expect(antes(const Duration(hours: 23)), 'hace 23 horas');
-    expect(antes(const Duration(days: 1)), 'hace 1 día');
+    expect(antes(const Duration(days: 1)), 'ayer');
+    expect(antes(const Duration(days: 2)), 'anteayer');
     expect(antes(const Duration(days: 3)), 'hace 3 días');
+    expect(antes(const Duration(days: 7)), 'la semana pasada');
     expect(antes(const Duration(days: 14)), 'hace 2 semanas');
-    expect(antes(const Duration(days: 40)), 'hace 1 mes');
-    expect(antes(const Duration(days: 400)), 'hace 1 año');
+    expect(antes(const Duration(days: 40)), 'el mes pasado');
+    expect(antes(const Duration(days: 400)), 'el año pasado');
   });
 }
