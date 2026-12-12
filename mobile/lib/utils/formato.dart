@@ -103,3 +103,21 @@ String _hace(int n, String uno, String varios) => switch ((n, uno)) {
 /// 4.0 -> "4,0".
 String formatearPuntuacion(double puntuacion) =>
     puntuacion.toStringAsFixed(1).replaceAll('.', ',');
+
+/// Lo que se escribe en el campo de precio, como se escribe acá: "1500",
+/// "1.500", "1500,50", "1.500,50" o "1500.50". null si no es un número.
+double? leerPrecio(String texto) {
+  final t = texto.trim();
+  // Con coma, los puntos son de miles; sin coma, solo si separan de a tres.
+  final conMiles =
+      t.contains(',') || RegExp(r'^\d{1,3}(\.\d{3})+$').hasMatch(t);
+  final numero = conMiles ? t.replaceAll('.', '').replaceAll(',', '.') : t;
+  return RegExp(r'^\d+(\.\d*)?$').hasMatch(numero)
+      ? double.parse(numero)
+      : null;
+}
+
+/// 1500.0 -> "1500", 1500.5 -> "1500,50": para editarlo.
+String precioParaEditar(double precio) => precio == precio.roundToDouble()
+    ? '${precio.round()}'
+    : precio.toStringAsFixed(2).replaceAll('.', ',');

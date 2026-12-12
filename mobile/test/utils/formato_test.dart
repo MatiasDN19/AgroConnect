@@ -80,4 +80,30 @@ void main() {
     expect(antes(const Duration(days: 40)), 'el mes pasado');
     expect(antes(const Duration(days: 400)), 'el año pasado');
   });
+
+  test('lee el precio como se escribe acá', () {
+    for (final (texto, precio) in [
+      ('1500', 1500.0),
+      (' 1500 ', 1500.0),
+      ('1.500', 1500.0),
+      ('1.234.567', 1234567.0),
+      ('1500,50', 1500.5),
+      ('1.500,50', 1500.5),
+      ('1500.50', 1500.5),
+      ('0', 0.0),
+    ]) {
+      expect(leerPrecio(texto), precio, reason: texto);
+    }
+    for (final texto in ['', 'abc', '1,2,3', '.', '1.2.3']) {
+      expect(leerPrecio(texto), isNull, reason: texto);
+    }
+  });
+
+  test('el precio para editar se vuelve a leer igual', () {
+    for (final precio in [0.0, 1500.0, 650.5, 99.99, 9999999.99]) {
+      expect(leerPrecio(precioParaEditar(precio)), precio);
+    }
+    expect(precioParaEditar(1500), '1500');
+    expect(precioParaEditar(650.5), '650,50');
+  });
 }

@@ -27,6 +27,9 @@ class ApiClient {
 
   static const _espera = Duration(seconds: 15);
 
+  /// Subir fotos con poca señal tarda bastante más que un pedido común.
+  static const _esperaArchivos = Duration(seconds: 90);
+
   /// Qué hacer cuando el servidor dice que la sesión ya no sirve: venció, o
   /// inhabilitaron la cuenta (KAN-329). Se define una vez, en main.dart, y
   /// vale para toda la app: ninguna pantalla se queda mostrando un error sin
@@ -59,6 +62,21 @@ class ApiClient {
   Future<dynamic> delete(String ruta, {Object? datos}) =>
       _enviar('DELETE', ruta, datos: datos);
 
+  /// Un formulario con archivos (multipart/form-data), para subir fotos
+  /// (KAN-206). Con [metodo] 'PUT' igual viaja como POST: PHP no lee bien los
+  /// archivos de un PUT, así que Laravel lo toma como tal por `_method`.
+  Future<dynamic> formulario(
+    String ruta, {
+    String metodo = 'POST',
+    required Map<String, String> campos,
+    List<http.MultipartFile> archivos = const [],
+  }) async {
+    final pedido = http.MultipartRequest('POST', Uri.parse('$_baseUrl$ruta'))
+      ..fields.addAll({...campos, if (metodo != 'POST') '_method': metodo})
+      ..files.addAll(archivos);
+    return _mandar(pedido, _esperaArchivos);
+  }
+
   Future<dynamic> _enviar(
     String metodo,
     String ruta, {
@@ -68,19 +86,26 @@ class ApiClient {
     var uri = Uri.parse('$_baseUrl$ruta');
     if (query != null) uri = uri.replace(queryParameters: query);
 
+    final pedido = http.Request(metodo, uri);
+    if (datos != null) {
+      pedido.headers['Content-Type'] = 'application/json';
+      pedido.body = jsonEncode(datos);
+    }
+    return _mandar(pedido, _espera);
+  }
+
+  /// Agrega lo que llevan todos los pedidos, lo manda y lee la respuesta.
+  Future<dynamic> _mandar(http.BaseRequest pedido, Duration espera) async {
     final token = await _tokens.leer();
-    final pedido = http.Request(metodo, uri)
-      ..headers.addAll({
-        'Accept': 'application/json',
-        if (datos != null) 'Content-Type': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      });
-    if (datos != null) pedido.body = jsonEncode(datos);
+    pedido.headers.addAll({
+      'Accept': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
+    });
 
     final http.Response respuesta;
     try {
-      final enviado = await _http.send(pedido).timeout(_espera);
-      respuesta = await http.Response.fromStream(enviado).timeout(_espera);
+      final enviado = await _http.send(pedido).timeout(espera);
+      respuesta = await http.Response.fromStream(enviado).timeout(espera);
     } on TimeoutException {
       throw const SinConexion();
     } on http.ClientException {
