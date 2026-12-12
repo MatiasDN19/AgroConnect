@@ -36,6 +36,9 @@ test('un administrador puede ver el listado paginado de actividades y filtrarlas
         ->component('Admin/Actividad/Index')
         ->has('actividades.data', 2)
         ->where('actividades.data.0.admin.id', $admin->id)
+        // El nombre del afectado, sin el resto de sus datos (KAN-315)
+        ->where('actividades.data.0.afectado', $usuario->name)
+        ->missing('actividades.data.0.auditable')
     );
 
     // Filtro por acción

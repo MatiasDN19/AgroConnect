@@ -28,7 +28,9 @@ export function destinoAlerta(alerta: Alerta): Destino | null {
 
     switch (alerta.tipo) {
         // Las solicitudes van a su sección: ahí está el estado y las acciones.
+        // La cancelada le llega al productor: también va a las recibidas.
         case 'nueva_solicitud_compra':
+        case 'solicitud_compra_cancelada':
             return {
                 url: route('solicitudes-compra.index'),
                 esPublicacion: false,
@@ -66,9 +68,12 @@ function tokenXsrf(): string {
     return cookie ? decodeURIComponent(cookie.split('=')[1]) : '';
 }
 
-// Pide solo el número del globito (y el flash fresco, ver Campanita).
+// Pide solo los números del navbar: el globito (y el flash fresco, ver Campanita).
 export function actualizarContador() {
-    router.reload({ only: ['alertas_no_leidas', 'flash'], async: true });
+    router.reload({
+        only: ['alertas_no_leidas', 'solicitudes_pendientes', 'flash'],
+        async: true,
+    });
 }
 
 // Marca todas las no leídas del usuario en un solo pedido (endpoint de KAN-348).
