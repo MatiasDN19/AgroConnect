@@ -187,7 +187,7 @@ export default function Index({
                                                 ),
                                             );
                                         }}
-                                        className="font-medium text-marca-azul hover:underline"
+                                        className="font-medium text-marca-azul-profundo hover:underline"
                                     >
                                         Limpiar filtros
                                     </button>

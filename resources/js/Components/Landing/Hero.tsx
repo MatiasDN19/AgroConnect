@@ -1,4 +1,5 @@
 import { User } from '@/types';
+import { prioridadFoto } from '@/utils/imagenes';
 import { Link } from '@inertiajs/react';
 import { ArrowRight, Users } from 'lucide-react';
 import { CSSProperties } from 'react';
@@ -92,6 +93,7 @@ export default function Hero({
                     >
                         <img
                             src={fotoAtardecer}
+                            {...prioridadFoto('high')}
                             alt="Productor trabajando la tierra al atardecer"
                             width={816}
                             height={1290}

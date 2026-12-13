@@ -189,7 +189,7 @@ export default function Show({
                             </p>
                             <Link
                                 href={route('publicaciones.index')}
-                                className="inline-block text-sm font-semibold text-marca-azul hover:underline"
+                                className="inline-block text-sm font-semibold text-marca-azul-profundo hover:underline"
                             >
                                 Ver otras publicaciones
                             </Link>
@@ -310,16 +310,16 @@ export default function Show({
                                 </p>
                             </div>
 
-                            {puedeEditar && (
+                            {puedeEditar && !bloqueada && (
                                 // Acciones del dueño (o admin): editar y cambiar estado.
                                 // Los botones de estado dependen del estado actual:
                                 //   activa  -> Pausar, Marcar vendida
                                 //   pausada -> Reactivar, Marcar vendida
                                 //   vendida -> Reactivar
+                                // Bloqueada no se puede tocar: la resuelve un admin
+                                // desde la moderación.
                                 <div className="flex flex-wrap gap-3 border-t border-gray-100 pt-4">
-                                    {/* Bloqueada: el estado solo lo cambia un admin desde la moderación. */}
-                                    {!bloqueada &&
-                                        !pausadaSinStock &&
+                                    {!pausadaSinStock &&
                                         publicacion.estado !== 'activa' && (
                                             <PrimaryButton
                                                 onClick={() =>
@@ -331,29 +331,27 @@ export default function Show({
                                             </PrimaryButton>
                                         )}
 
-                                    {!bloqueada &&
-                                        publicacion.estado === 'activa' && (
-                                            <SecondaryButton
-                                                onClick={() =>
-                                                    cambiarEstado('pausada')
-                                                }
-                                                disabled={procesando}
-                                            >
-                                                Pausar
-                                            </SecondaryButton>
-                                        )}
+                                    {publicacion.estado === 'activa' && (
+                                        <SecondaryButton
+                                            onClick={() =>
+                                                cambiarEstado('pausada')
+                                            }
+                                            disabled={procesando}
+                                        >
+                                            Pausar
+                                        </SecondaryButton>
+                                    )}
 
-                                    {!bloqueada &&
-                                        publicacion.estado !== 'vendida' && (
-                                            <SecondaryButton
-                                                onClick={() =>
-                                                    setConfirmandoVendida(true)
-                                                }
-                                                disabled={procesando}
-                                            >
-                                                Marcar como vendida
-                                            </SecondaryButton>
-                                        )}
+                                    {publicacion.estado !== 'vendida' && (
+                                        <SecondaryButton
+                                            onClick={() =>
+                                                setConfirmandoVendida(true)
+                                            }
+                                            disabled={procesando}
+                                        >
+                                            Marcar como vendida
+                                        </SecondaryButton>
+                                    )}
 
                                     <Link
                                         href={route(
@@ -411,7 +409,7 @@ export default function Show({
                                                 q: publicacion.titulo,
                                             },
                                         )}
-                                        className="ms-auto text-xs font-medium text-marca-azul hover:underline"
+                                        className="ms-auto text-xs font-medium text-marca-azul-profundo hover:underline"
                                     >
                                         Moderar en el panel →
                                     </Link>
@@ -446,7 +444,7 @@ export default function Show({
                                     'productores.show',
                                     publicacion.usuario.id,
                                 )}
-                                className="inline-block rounded text-sm font-medium text-marca-azul underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
+                                className="inline-block rounded text-sm font-medium text-marca-azul-profundo underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
                             >
                                 Ver perfil y otras publicaciones →
                             </Link>

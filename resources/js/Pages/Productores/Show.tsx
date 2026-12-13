@@ -165,7 +165,7 @@ export default function Show({
                             </p>
                             <Link
                                 href={route('publicaciones.index')}
-                                className="text-sm font-medium text-marca-azul underline-offset-2 hover:underline"
+                                className="text-sm font-medium text-marca-azul-profundo underline-offset-2 hover:underline"
                             >
                                 Ver todo el marketplace →
                             </Link>

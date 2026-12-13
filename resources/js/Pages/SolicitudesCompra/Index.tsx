@@ -151,7 +151,7 @@ export default function Index({
                                         className={
                                             activa
                                                 ? 'text-white/80'
-                                                : 'text-slate-400'
+                                                : 'text-slate-500'
                                         }
                                     >
                                         ({cantidad(valor)})

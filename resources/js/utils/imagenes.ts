@@ -53,3 +53,10 @@ export async function comprimirImagen(archivo: File): Promise<File> {
         lastModified: Date.now(),
     });
 }
+
+// Qué foto baja primero el navegador (KAN-325). Con "high" en la principal de la
+// página, aparece antes. Va así y no como fetchPriority porque React 18 no conoce
+// ese atributo y avisa en la consola.
+export const prioridadFoto = (prioridad: 'high' | 'low') => ({
+    fetchpriority: prioridad,
+});

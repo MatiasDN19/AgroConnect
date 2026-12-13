@@ -52,7 +52,7 @@ const REDES = [
 export default function RedesProximamente({ accion }: { accion: string }) {
     return (
         <div className="space-y-2.5">
-            <div className="flex items-center gap-3 text-xs text-slate-400">
+            <div className="flex items-center gap-3 text-xs text-slate-500">
                 <span className="h-px flex-1 bg-slate-200" />O {accion} con tus
                 redes · próximamente
                 <span className="h-px flex-1 bg-slate-200" />

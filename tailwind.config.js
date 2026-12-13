@@ -31,6 +31,9 @@ export default {
                     'azul-claro': '#3BA8F0',
                     azul: '#1E88E5',
                     'azul-profundo': '#0B6AAE',
+                    // Pies de página (KAN-325): sobre el profundo, el ámbar no
+                    // llega al contraste mínimo.
+                    'azul-noche': '#0A4370',
                     ambar: '#F0A73C',
                     dorado: '#B7791F',
                     // Gris azulado (KAN-349): con el casi blanco anterior

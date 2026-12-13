@@ -96,7 +96,7 @@ export default function DemandaPlanNutrir({
                                     unidad: item.unidad,
                                 })}
                                 aria-label={`Publicar ${item.producto}`}
-                                className="group inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-marca-azul transition-colors duration-150 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
+                                className="group inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-marca-azul-profundo transition-colors duration-150 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
                             >
                                 Publicar
                                 <ArrowRight
@@ -114,7 +114,7 @@ export default function DemandaPlanNutrir({
                     type="button"
                     onClick={() => setTodos((t) => !t)}
                     aria-expanded={todos}
-                    className="mt-3 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold text-marca-azul transition-colors duration-150 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
+                    className="mt-3 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold text-marca-azul-profundo transition-colors duration-150 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
                 >
                     {todos ? 'Ver menos' : `Ver todos (${demanda.length})`}
                     <ChevronDown

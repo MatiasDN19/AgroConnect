@@ -20,7 +20,7 @@ import {
 // Validación en vivo (KAN-313): "estado" pinta el borde de verde o rojo y
 // cambia el ícono por ✓ o ✕, así no depende solo del color.
 const CLASES_INPUT =
-    'block w-full rounded-xl border bg-slate-100 py-2.5 ps-4 text-sm text-marca-tinta placeholder:text-slate-400 transition-[border-color,background-color,box-shadow] duration-150 focus:bg-white focus:ring-1 motion-reduce:transition-none';
+    'block w-full rounded-xl border bg-slate-100 py-2.5 ps-4 text-sm text-marca-tinta placeholder:text-slate-500 transition-[border-color,background-color,box-shadow] duration-150 focus:bg-white focus:ring-1 motion-reduce:transition-none';
 
 const CLASES_ESTADO: Record<'ok' | 'error' | 'neutro', string> = {
     neutro: 'border-transparent focus:border-marca-azul focus:ring-marca-azul',

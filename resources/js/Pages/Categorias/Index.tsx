@@ -127,7 +127,7 @@ export default function Index({
                                                     </td>
                                                     <td className="px-6 py-4">
                                                         {categoria.descripcion || (
-                                                            <span className="text-gray-400">
+                                                            <span className="text-gray-500">
                                                                 Sin descripción
                                                             </span>
                                                         )}

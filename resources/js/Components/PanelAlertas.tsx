@@ -64,7 +64,7 @@ export default function PanelAlertas({
                     Notificaciones
                 </h2>
                 {noLeidas > 0 && (
-                    <span className="text-xs font-medium text-marca-azul">
+                    <span className="text-xs font-medium text-marca-azul-profundo">
                         {noLeidas} sin leer
                     </span>
                 )}
@@ -77,7 +77,7 @@ export default function PanelAlertas({
                         <button
                             type="button"
                             onClick={() => cargar()}
-                            className="font-medium text-marca-azul underline-offset-2 hover:underline"
+                            className="font-medium text-marca-azul-profundo underline-offset-2 hover:underline"
                         >
                             Reintentar
                         </button>
@@ -115,7 +115,7 @@ export default function PanelAlertas({
                 <Link
                     href={route('alertas.index')}
                     onClick={cerrar}
-                    className="block rounded-xl px-3 py-2 text-center text-sm font-medium text-marca-azul transition-colors duration-150 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
+                    className="block rounded-xl px-3 py-2 text-center text-sm font-medium text-marca-azul-profundo transition-colors duration-150 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
                 >
                     Ver todas
                 </Link>

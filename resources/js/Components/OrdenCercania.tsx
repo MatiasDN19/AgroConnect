@@ -128,7 +128,7 @@ function Opcion({
             disabled={deshabilitada}
             className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-wait ${
                 activa
-                    ? 'bg-marca-azul text-white shadow-sm'
+                    ? 'bg-marca-azul-profundo text-white shadow-sm'
                     : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
             }`}
         >

@@ -9,11 +9,11 @@ import { LogoConNombre, SECCIONES } from './Navegacion';
 const EQUIPO = ['Matías Nuñez', 'Nadia Medina', 'Iván Olmedo'];
 
 const claseLink =
-    'text-white/70 transition hover:text-marca-ambar focus:outline-none focus-visible:text-marca-ambar';
+    'text-white/80 transition hover:text-marca-ambar focus:outline-none focus-visible:text-marca-ambar';
 
 export default function Pie() {
     return (
-        <footer className="relative overflow-hidden bg-marca-azul-profundo px-4 pb-8 pt-16 text-white sm:px-6 lg:px-8">
+        <footer className="relative overflow-hidden bg-marca-azul-noche px-4 pb-8 pt-16 text-white sm:px-6 lg:px-8">
             {/* Palabra gigante de fondo, solo decorativa */}
             <p
                 aria-hidden="true"
@@ -29,7 +29,7 @@ export default function Pie() {
                         <Link href="/" aria-label="AgroConnect, inicio">
                             <LogoConNombre claro />
                         </Link>
-                        <p className="max-w-sm text-white/70">
+                        <p className="max-w-sm text-white/80">
                             El marketplace del Consorcio Productivo de Laguna
                             Naineck. Productores y compradores de la región,
                             conectados de forma directa.
@@ -139,7 +139,7 @@ export default function Pie() {
                     <ColumnaContacto />
                 </div>
 
-                <div className="mt-14 flex flex-col gap-3 border-t border-white/15 pt-6 text-sm text-white/60 md:flex-row md:items-center md:justify-between">
+                <div className="mt-14 flex flex-col gap-3 border-t border-white/15 pt-6 text-sm text-white/70 md:flex-row md:items-center md:justify-between">
                     <p>
                         © {new Date().getFullYear()} AgroConnect · Trabajo Final
                         Integrador, carrera de Programación (UTN)
@@ -169,13 +169,13 @@ function ColumnaContacto() {
         : null;
 
     const claseLink =
-        'flex gap-2 text-white/70 transition hover:text-white focus:outline-none focus-visible:underline';
+        'flex gap-2 text-white/80 transition hover:text-white focus:outline-none focus-visible:underline';
 
     return (
         <address className="space-y-4 not-italic">
             <p className="font-display text-lg font-bold">Contacto</p>
 
-            <p className="flex gap-2 text-white/70">
+            <p className="flex gap-2 text-white/80">
                 <MapPin
                     className="mt-0.5 h-5 w-5 shrink-0 text-marca-ambar"
                     aria-hidden="true"
