@@ -366,14 +366,17 @@ function FilaPublicacion({
                 )}
 
                 <div className="flex flex-wrap gap-2 pt-1">
-                    <Link
-                        href={route('publicaciones.edit', fila.id)}
-                        className={CLASES_ACCION}
-                    >
-                        {estado === 'pausada' && sinStock
-                            ? 'Reponer stock'
-                            : 'Editar'}
-                    </Link>
+                    {/* Bloqueada, el servidor no deja editarla. */}
+                    {estado !== 'bloqueada' && (
+                        <Link
+                            href={route('publicaciones.edit', fila.id)}
+                            className={CLASES_ACCION}
+                        >
+                            {estado === 'pausada' && sinStock
+                                ? 'Reponer stock'
+                                : 'Editar'}
+                        </Link>
+                    )}
                     {estado === 'activa' && (
                         <button
                             type="button"
