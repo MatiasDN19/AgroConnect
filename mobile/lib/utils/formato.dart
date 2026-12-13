@@ -64,6 +64,60 @@ const _meses = [
 String formatearFecha(DateTime fecha) =>
     '${fecha.day} de ${_meses[fecha.month - 1]} de ${fecha.year}';
 
+/// "noviembre de 2026", para "En AgroConnect desde …".
+String formatearMes(DateTime fecha) =>
+    '${_meses[fecha.month - 1]} de ${fecha.year}';
+
+/// Hace cuánto pasó, como `haceCuanto` de la web (resources/js/utils/
+/// fecha.ts, con Intl.RelativeTimeFormat 'es-AR'): "recién", "hace 5
+/// minutos", "hace 1 hora", "ayer", "hace 3 días", "hace 2 semanas", "el mes
+/// pasado".
+String haceCuanto(DateTime fecha, [DateTime? ahora]) {
+  var valor = (ahora ?? DateTime.now()).difference(fecha).inSeconds.toDouble();
+  if (valor < 45) return 'recién';
+
+  const pasos = [
+    ('segundo', 'segundos', 60.0),
+    ('minuto', 'minutos', 60.0),
+    ('hora', 'horas', 24.0),
+    ('día', 'días', 7.0),
+    ('semana', 'semanas', 4.35),
+    ('mes', 'meses', 12.0),
+  ];
+  for (final (uno, varios, tope) in pasos) {
+    if (valor < tope) return _hace(valor.round(), uno, varios);
+    valor /= tope;
+  }
+  return _hace(valor.round(), 'año', 'años');
+}
+
+String _hace(int n, String uno, String varios) => switch ((n, uno)) {
+  (1, 'día') => 'ayer',
+  (2, 'día') => 'anteayer',
+  (1, 'semana') => 'la semana pasada',
+  (1, 'mes') => 'el mes pasado',
+  (1, 'año') => 'el año pasado',
+  _ => 'hace $n ${n == 1 ? uno : varios}',
+};
+
 /// 4.0 -> "4,0".
 String formatearPuntuacion(double puntuacion) =>
     puntuacion.toStringAsFixed(1).replaceAll('.', ',');
+
+/// Lo que se escribe en el campo de precio, como se escribe acá: "1500",
+/// "1.500", "1500,50", "1.500,50" o "1500.50". null si no es un número.
+double? leerPrecio(String texto) {
+  final t = texto.trim();
+  // Con coma, los puntos son de miles; sin coma, solo si separan de a tres.
+  final conMiles =
+      t.contains(',') || RegExp(r'^\d{1,3}(\.\d{3})+$').hasMatch(t);
+  final numero = conMiles ? t.replaceAll('.', '').replaceAll(',', '.') : t;
+  return RegExp(r'^\d+(\.\d*)?$').hasMatch(numero)
+      ? double.parse(numero)
+      : null;
+}
+
+/// 1500.0 -> "1500", 1500.5 -> "1500,50": para editarlo.
+String precioParaEditar(double precio) => precio == precio.roundToDouble()
+    ? '${precio.round()}'
+    : precio.toStringAsFixed(2).replaceAll('.', ',');

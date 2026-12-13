@@ -1,3 +1,5 @@
+import 'package:agroconnect/screens/productores/perfil_productor_screen.dart';
+
 import 'dart:async';
 import 'dart:convert' show jsonDecode;
 
@@ -96,12 +98,13 @@ Widget _pantalla(
   PublicacionesService servicio, {
   Publicacion? inicial,
   int? usuarioId,
+  String rol = Roles.comprador,
 }) => app(
   PublicacionDetailScreen(
     id: 4,
     inicial: inicial,
     servicio: servicio,
-    usuario: usuarioDePrueba(usuarioId),
+    usuario: usuarioDePrueba(usuarioId, rol: rol),
   ),
 );
 
@@ -1138,6 +1141,126 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+  });
+
+  group('lo que se sumó del productor y las reseñas', () {
+    Future<void> abrir(
+      WidgetTester tester,
+      Map<String, dynamic> cambios, {
+      int usuarioId = 7,
+      String rol = Roles.comprador,
+    }) async {
+      comoCelular(tester);
+      final base = _detalle();
+      await tester.pumpWidget(
+        _pantalla(
+          _servicio(
+            (pedido) async => pedido.url.path.contains('/productores/')
+                ? json({'message': 'No encontrado'}, 404)
+                : json({
+                    'data': {
+                      ...base,
+                      ...cambios,
+                      'usuario': {
+                        ...base['usuario'] as Map<String, dynamic>,
+                        'localidad': cambios['localidad'],
+                      },
+                    },
+                  }),
+          ),
+          usuarioId: usuarioId,
+          rol: rol,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    for (final (localidad, km, texto) in [
+      ('Laguna Naineck', 12.3, 'Laguna Naineck · a 12 km'),
+      ('Laguna Naineck', null, 'Laguna Naineck'),
+      (null, 0.4, 'A menos de 1 km'),
+    ]) {
+      testWidgets('ubicación (KAN-335): "$texto"', (tester) async {
+        await abrir(tester, {'localidad': localidad, 'distancia_km': km});
+        expect(find.text(texto, skipOffstage: false), findsOneWidget);
+      });
+    }
+
+    testWidgets('lleva al perfil del productor (KAN-327)', (tester) async {
+      await abrir(tester, {});
+      final link = find.text('Ver perfil y otras publicaciones');
+      await tester.ensureVisible(link);
+      await tester.pumpAndSettle();
+      await tester.tap(link);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(PerfilProductorScreen), findsOneWidget);
+    });
+
+    testWidgets('"Compra verificada" solo en quien compró (KAN-332)', (
+      tester,
+    ) async {
+      await abrir(tester, {});
+      await tester.scrollUntilVisible(
+        find.text('Luis Díaz'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.text('Compra verificada', skipOffstage: false),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('pausada sin stock: lo explica (KAN-234)', (tester) async {
+      await abrir(tester, {'estado': 'pausada', 'stock': 0});
+      expect(
+        find.text(
+          'Esta publicación se pausó automáticamente por falta de stock.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    for (final (quien, usuarioId, rol, cantidad) in [
+      ('el dueño', 3, Roles.productor, 1),
+      ('un admin', 1, Roles.admin, 1),
+      ('otro', 7, Roles.comprador, 0),
+    ]) {
+      testWidgets('$quien ${cantidad == 1 ? 'puede' : 'no puede'} editarla y '
+          'cambiarle el estado (KAN-107)', (tester) async {
+        await abrir(tester, {}, usuarioId: usuarioId, rol: rol);
+        for (final accion in ['Editar', 'Pausar', 'Marcar como vendida']) {
+          expect(find.text(accion), findsNWidgets(cantidad));
+        }
+      });
+    }
+
+    testWidgets('bloqueada: el dueño ve el motivo y no la puede tocar', (
+      tester,
+    ) async {
+      await abrir(tester, {
+        'estado': 'bloqueada',
+        'motivo_bloqueo': 'Datos falsos.',
+      }, usuarioId: 3);
+      expect(
+        find.text('La bloqueó un administrador. Motivo: Datos falsos.'),
+        findsOneWidget,
+      );
+      expect(find.text('Editar'), findsNothing);
+    });
+
+    testWidgets('recuerda que ya la había denunciado', (tester) async {
+      await abrir(tester, {
+        'mi_denuncia': {
+          'estado': 'pendiente',
+          'created_at': '2026-12-01T12:00:00.000000Z',
+        },
+      });
+      await tester.tap(find.byTooltip('Más opciones'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ya la denunciaste'), findsOneWidget);
     });
   });
 }

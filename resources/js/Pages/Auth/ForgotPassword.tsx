@@ -63,7 +63,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                 ¿Te acordaste?{' '}
                 <Link
                     href={route('login')}
-                    className="font-semibold text-marca-azul hover:underline"
+                    className="font-semibold text-marca-azul-profundo hover:underline"
                 >
                     Volver a ingresar
                 </Link>

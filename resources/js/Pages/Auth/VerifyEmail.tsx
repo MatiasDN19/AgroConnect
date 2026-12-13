@@ -50,7 +50,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
                 . Abrilo para confirmar que es tuyo y vas a poder publicar,
                 solicitar compras y dejar reseñas.
             </p>
-            <p className="mt-2 text-xs text-slate-400">
+            <p className="mt-2 text-xs text-slate-500">
                 Si no lo ves, fijate en la carpeta de spam o promociones.
             </p>
 

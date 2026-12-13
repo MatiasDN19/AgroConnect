@@ -18,6 +18,10 @@ class Usuario {
     required this.rol,
     this.telefono,
     this.emailVerificado = true,
+    this.ubicacion,
+    this.avisosPorMail = true,
+    this.numeroSocio,
+    this.socioValidado = false,
   });
 
   factory Usuario.fromJson(Map<String, dynamic> json) => Usuario(
@@ -31,6 +35,16 @@ class Usuario {
     emailVerificado:
         !json.containsKey('email_verified_at') ||
         json['email_verified_at'] != null,
+    ubicacion: switch ((json['lat'], json['lng'])) {
+      (final num lat, final num lng) => (
+        lat: lat.toDouble(),
+        lng: lng.toDouble(),
+      ),
+      _ => null,
+    },
+    avisosPorMail: json['notificar_por_mail'] != false,
+    numeroSocio: json['numero_socio'] as String?,
+    socioValidado: json['socio_validado'] == true,
   );
 
   final int id;
@@ -43,6 +57,18 @@ class Usuario {
   /// deja reseñar, solicitar compras ni denunciar.
   final bool emailVerificado;
 
+  /// La que cargó en su perfil (por ahora, desde la web). Solo la ve él.
+  final ({double lat, double lng})? ubicacion;
+
+  /// Si recibe los avisos también por mail (KAN-143).
+  final bool avisosPorMail;
+
+  /// Socio del Consorcio (KAN-136): sin número no lo pidió; con número y sin
+  /// validar, espera a un administrador.
+  final String? numeroSocio;
+  final bool socioValidado;
+
   bool get esProductor => rol == Roles.productor;
   bool get esComprador => rol == Roles.comprador;
+  bool get esAdmin => rol == Roles.admin;
 }

@@ -1,4 +1,7 @@
 import ApplicationLogo from '@/Components/ApplicationLogo';
+import SaltarAlContenido, {
+    DESTINO_CONTENIDO,
+} from '@/Components/SaltarAlContenido';
 import { seccionesDisponibles } from '@/utils/panelAdmin';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, LogOut, Menu, X } from 'lucide-react';
@@ -37,6 +40,7 @@ export default function AdminLayout({
     return (
         <div className="min-h-screen bg-marca-fondo">
             <Head title={`${titulo} · Panel admin`} />
+            <SaltarAlContenido />
 
             {/* Fondo oscuro detrás de la sidebar en mobile */}
             {menuAbierto && (
@@ -49,8 +53,10 @@ export default function AdminLayout({
 
             <aside
                 id="sidebar-admin"
-                className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-marca-azul-profundo text-sky-50 transition-transform duration-200 lg:translate-x-0 ${
-                    menuAbierto ? 'translate-x-0' : '-translate-x-full'
+                className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-marca-azul-profundo text-sky-50 transition-[transform,visibility] duration-200 lg:translate-x-0 ${
+                    menuAbierto
+                        ? 'translate-x-0'
+                        : '-translate-x-full max-lg:invisible'
                 }`}
             >
                 <div className="flex h-16 items-center justify-between px-5">
@@ -193,7 +199,10 @@ export default function AdminLayout({
                     </div>
                 </header>
 
-                <main className="aparecer px-4 py-8 sm:px-6 lg:px-8">
+                <main
+                    {...DESTINO_CONTENIDO}
+                    className="aparecer scroll-mt-16 px-4 py-8 focus:outline-none sm:px-6 lg:px-8"
+                >
                     {children}
                 </main>
             </div>

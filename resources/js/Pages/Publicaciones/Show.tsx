@@ -31,6 +31,7 @@ import { numeroWhatsapp } from '@/utils/whatsapp';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Ban,
+    CircleCheck,
     LockOpen,
     MapPin,
     Phone,
@@ -100,9 +101,15 @@ export default function Show({
     const puedeEditar =
         auth.user.id === publicacion.usuario_id || auth.user.rol === 'admin';
 
-    const avisoEstado = publicacion.estado
-        ? TEXTO_ESTADO[publicacion.estado]
-        : undefined;
+    // Sin stock el backend la pausa sola y, al reponerlo, la reactiva (KAN-180/195).
+    const pausadaSinStock =
+        publicacion.estado === 'pausada' && publicacion.stock <= 0;
+    const avisoEstado = pausadaSinStock
+        ? 'Esta publicación se pausó automáticamente por falta de stock.' +
+          (puedeEditar ? ' Al reponerlo vuelve a estar activa.' : '')
+        : publicacion.estado
+          ? TEXTO_ESTADO[publicacion.estado]
+          : undefined;
 
     // Reseñas (KAN-59): el dueño no puede reseñar su publicación y cada usuario
     // deja una sola. Lo resolvemos acá para no mostrar un formulario que el
@@ -182,7 +189,7 @@ export default function Show({
                             </p>
                             <Link
                                 href={route('publicaciones.index')}
-                                className="inline-block text-sm font-semibold text-marca-azul hover:underline"
+                                className="inline-block text-sm font-semibold text-marca-azul-profundo hover:underline"
                             >
                                 Ver otras publicaciones
                             </Link>
@@ -303,15 +310,16 @@ export default function Show({
                                 </p>
                             </div>
 
-                            {puedeEditar && (
+                            {puedeEditar && !bloqueada && (
                                 // Acciones del dueño (o admin): editar y cambiar estado.
                                 // Los botones de estado dependen del estado actual:
                                 //   activa  -> Pausar, Marcar vendida
                                 //   pausada -> Reactivar, Marcar vendida
                                 //   vendida -> Reactivar
+                                // Bloqueada no se puede tocar: la resuelve un admin
+                                // desde la moderación.
                                 <div className="flex flex-wrap gap-3 border-t border-gray-100 pt-4">
-                                    {/* Bloqueada: el estado solo lo cambia un admin desde la moderación. */}
-                                    {!bloqueada &&
+                                    {!pausadaSinStock &&
                                         publicacion.estado !== 'activa' && (
                                             <PrimaryButton
                                                 onClick={() =>
@@ -323,29 +331,27 @@ export default function Show({
                                             </PrimaryButton>
                                         )}
 
-                                    {!bloqueada &&
-                                        publicacion.estado === 'activa' && (
-                                            <SecondaryButton
-                                                onClick={() =>
-                                                    cambiarEstado('pausada')
-                                                }
-                                                disabled={procesando}
-                                            >
-                                                Pausar
-                                            </SecondaryButton>
-                                        )}
+                                    {publicacion.estado === 'activa' && (
+                                        <SecondaryButton
+                                            onClick={() =>
+                                                cambiarEstado('pausada')
+                                            }
+                                            disabled={procesando}
+                                        >
+                                            Pausar
+                                        </SecondaryButton>
+                                    )}
 
-                                    {!bloqueada &&
-                                        publicacion.estado !== 'vendida' && (
-                                            <SecondaryButton
-                                                onClick={() =>
-                                                    setConfirmandoVendida(true)
-                                                }
-                                                disabled={procesando}
-                                            >
-                                                Marcar como vendida
-                                            </SecondaryButton>
-                                        )}
+                                    {publicacion.estado !== 'vendida' && (
+                                        <SecondaryButton
+                                            onClick={() =>
+                                                setConfirmandoVendida(true)
+                                            }
+                                            disabled={procesando}
+                                        >
+                                            Marcar como vendida
+                                        </SecondaryButton>
+                                    )}
 
                                     <Link
                                         href={route(
@@ -403,7 +409,7 @@ export default function Show({
                                                 q: publicacion.titulo,
                                             },
                                         )}
-                                        className="ms-auto text-xs font-medium text-marca-azul hover:underline"
+                                        className="ms-auto text-xs font-medium text-marca-azul-profundo hover:underline"
                                     >
                                         Moderar en el panel →
                                     </Link>
@@ -438,7 +444,7 @@ export default function Show({
                                     'productores.show',
                                     publicacion.usuario.id,
                                 )}
-                                className="inline-block rounded text-sm font-medium text-marca-azul underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
+                                className="inline-block rounded text-sm font-medium text-marca-azul-profundo underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
                             >
                                 Ver perfil y otras publicaciones →
                             </Link>
@@ -552,6 +558,18 @@ export default function Show({
                                             <span className="text-sm font-medium text-gray-900">
                                                 {resena.usuario.name}
                                             </span>
+                                            {resena.compra_verificada && (
+                                                <span
+                                                    title="Le compró a este productor por AgroConnect"
+                                                    className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-semibold text-green-800 ring-1 ring-green-200"
+                                                >
+                                                    <CircleCheck
+                                                        className="h-3.5 w-3.5"
+                                                        aria-hidden="true"
+                                                    />
+                                                    Compra verificada
+                                                </span>
+                                            )}
                                             <span className="text-xs text-gray-500">
                                                 {formatoFecha.format(
                                                     new Date(resena.created_at),

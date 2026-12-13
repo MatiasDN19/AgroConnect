@@ -230,7 +230,7 @@ export default function Index({
                                                 route('admin.usuarios.index'),
                                             );
                                         }}
-                                        className="font-medium text-marca-azul hover:underline"
+                                        className="font-medium text-marca-azul-profundo hover:underline"
                                     >
                                         Limpiar filtros
                                     </button>
@@ -590,7 +590,7 @@ function FilaUsuario({
                 {/* En la propia fila no hay acción: un admin no se inhabilita
                     ni se cambia el rol a sí mismo. */}
                 {esYo ? (
-                    <span className="text-xs text-slate-400">—</span>
+                    <span className="text-xs text-slate-500">—</span>
                 ) : (
                     <div className="flex justify-end gap-2">
                         {/* Dar o quitar admin (KAN-228). A un inhabilitado no se

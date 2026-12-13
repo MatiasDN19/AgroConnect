@@ -188,3 +188,27 @@ test('el listado de resenas via API incluye el campo compra_verificada segun cor
     expect($itemVerificado['compra_verificada'])->toBeTrue();
     expect($itemNoVerificado['compra_verificada'])->toBeFalse();
 });
+
+test('un productor autenticado y verificado puede resenar la publicacion de otro productor via API (KAN-373)', function () {
+    $dueno = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $otroProductor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
+    $publicacion = Publicacion::factory()->create(['usuario_id' => $dueno->id]);
+
+    Sanctum::actingAs($otroProductor);
+
+    $response = $this->postJson("/api/publicaciones/{$publicacion->id}/resenas", [
+        'puntuacion' => 5,
+        'comentario' => 'Muy buena mercadería de un colega del Consorcio.',
+    ]);
+
+    $response->assertCreated()
+        ->assertJsonPath('data.usuario_id', $otroProductor->id)
+        ->assertJsonPath('data.publicacion_id', $publicacion->id)
+        ->assertJsonPath('data.puntuacion', 5);
+
+    $this->assertDatabaseHas('resenas', [
+        'usuario_id' => $otroProductor->id,
+        'publicacion_id' => $publicacion->id,
+        'puntuacion' => 5,
+    ]);
+});

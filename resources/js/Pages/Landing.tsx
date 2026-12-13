@@ -12,6 +12,7 @@ import Navegacion from '@/Components/Landing/Navegacion';
 import Pie from '@/Components/Landing/Pie';
 import PreguntasFrecuentes from '@/Components/Landing/PreguntasFrecuentes';
 import useRevelar from '@/Components/Landing/useRevelar';
+import { DESTINO_CONTENIDO } from '@/Components/SaltarAlContenido';
 import { User } from '@/types';
 import { Head, usePage } from '@inertiajs/react';
 
@@ -38,7 +39,7 @@ export default function Landing({
 
             <Navegacion usuario={usuario} />
 
-            <main>
+            <main {...DESTINO_CONTENIDO} className="focus:outline-none">
                 <Hero
                     usuario={usuario}
                     canRegister={canRegister}

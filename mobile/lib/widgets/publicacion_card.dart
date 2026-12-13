@@ -43,7 +43,7 @@ class PublicacionCard extends StatelessWidget {
                 children: [
                   _Portada(publicacion: p),
                   if (p.productor.esSocio)
-                    const Positioned(top: 8, left: 8, child: _InsigniaSocio()),
+                    const Positioned(top: 8, left: 8, child: InsigniaSocio()),
                 ],
               ),
             ),
@@ -152,8 +152,12 @@ class _SinFoto extends StatelessWidget {
   }
 }
 
-class _InsigniaSocio extends StatelessWidget {
-  const _InsigniaSocio();
+/// "Socio" del Consorcio (KAN-176). Con [completa], el texto entero: en los
+/// perfiles, donde hay lugar.
+class InsigniaSocio extends StatelessWidget {
+  const InsigniaSocio({super.key, this.completa = false});
+
+  final bool completa;
 
   @override
   Widget build(BuildContext context) {
@@ -164,21 +168,26 @@ class _InsigniaSocio extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: const Color(0xFFFCD34D)), // amber-300
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
+          const Icon(
             LucideIcons.badgeCheck,
             size: 13,
             color: Color(0xFFB45309), // amber-700
           ),
-          SizedBox(width: 3),
-          Text(
-            'Socio',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF92400E), // amber-800
+          const SizedBox(width: 3),
+          // Flexible: con la letra agrandada se corta en vez de desbordarse.
+          Flexible(
+            child: Text(
+              completa ? 'Socio del Consorcio' : 'Socio',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF92400E), // amber-800
+              ),
             ),
           ),
         ],

@@ -9,6 +9,7 @@ import '../../widgets/auth/layout_auth.dart';
 import '../../widgets/auth/partes_auth.dart';
 import '../../widgets/auth/selector_rol.dart';
 import 'login_screen.dart';
+import 'verificar_email_screen.dart';
 
 /// Registrarse (KAN-232) eligiendo si se es productor o comprador (KAN-85).
 /// Mismos campos, textos y validación que el registro de la web.
@@ -98,7 +99,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
         confirmacion: _confirmacion.text,
         rol: _rol!,
       );
-      if (mounted) irALaApp(context, usuario, widget.alIngresar);
+      if (!mounted) return;
+      if (usuario.emailVerificado) {
+        irALaApp(context, usuario, widget.alIngresar);
+        return;
+      }
+      Navigator.of(context).pushAndRemoveUntil(
+        rutaAuth(
+          VerificarEmailScreen(
+            usuario: usuario,
+            auth: widget.auth,
+            alSeguir: (context, usuario) =>
+                irALaApp(context, usuario, widget.alIngresar),
+          ),
+        ),
+        (_) => false,
+      );
     } on ErrorValidacion catch (e) {
       // Ej. el email ya está registrado o la contraseña apareció en una
       // filtración: debajo del campo que corresponde.

@@ -5,9 +5,13 @@ import BotonIcono from '@/Components/BotonIcono';
 import BuscadorPublicaciones from '@/Components/BuscadorPublicaciones';
 import Campanita from '@/Components/Campanita';
 import Dropdown from '@/Components/Dropdown';
+import GlobitoPendientes from '@/Components/GlobitoPendientes';
 import NavLink from '@/Components/NavLink';
 import PieApp from '@/Components/PieApp';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink';
+import SaltarAlContenido, {
+    DESTINO_CONTENIDO,
+} from '@/Components/SaltarAlContenido';
 import { User } from '@/types';
 import { rutaInicioAdmin } from '@/utils/panelAdmin';
 import { Link, usePage } from '@inertiajs/react';
@@ -18,7 +22,9 @@ import {
     LayoutDashboard,
     LogOut,
     Menu,
+    Package,
     Plus,
+    ShoppingBag,
     Store,
     UserRound,
     X,
@@ -40,8 +46,11 @@ export default function Authenticated({
     mostrarBuscador = true,
     children,
 }: PropsWithChildren<{ header?: ReactNode; mostrarBuscador?: boolean }>) {
-    const user = usePage().props.auth.user;
+    const { auth, solicitudes_pendientes: pendientes = 0 } = usePage().props;
+    const user = auth.user;
     const esProductor = user.rol === 'productor';
+    // El admin modera, no compra: no tiene solicitudes enviadas.
+    const puedeComprar = user.rol !== 'admin';
 
     // Link al panel admin: va a la primera sección que ya exista (KAN-219).
     const inicioAdmin = user.rol === 'admin' ? rutaInicioAdmin() : null;
@@ -64,6 +73,7 @@ export default function Authenticated({
         // overflow-x-clip: nada decorativo puede generar scroll horizontal
         // (clip, a diferencia de hidden, no rompe el navbar "sticky").
         <div className="flex min-h-screen flex-col overflow-x-clip bg-marca-fondo">
+            <SaltarAlContenido />
             <nav
                 className={`sticky top-0 z-40 border-b bg-white/80 backdrop-blur-md transition-[box-shadow,border-color] duration-200 ${
                     conSombra
@@ -92,12 +102,22 @@ export default function Authenticated({
                         </NavLink>
                         {esProductor && (
                             <NavLink
+                                href={route('publicaciones.mias')}
+                                active={route().current('publicaciones.mias')}
+                                className="hidden lg:inline-flex"
+                            >
+                                Mis publicaciones
+                            </NavLink>
+                        )}
+                        {esProductor && (
+                            <NavLink
                                 href={route('solicitudes-compra.index')}
                                 active={route().current(
                                     'solicitudes-compra.index',
                                 )}
                             >
                                 Solicitudes
+                                <GlobitoPendientes cantidad={pendientes} />
                             </NavLink>
                         )}
                         {inicioAdmin && (
@@ -202,6 +222,19 @@ export default function Authenticated({
                                         {esProductor && (
                                             <Dropdown.Link
                                                 href={route(
+                                                    'publicaciones.mias',
+                                                )}
+                                            >
+                                                <Package
+                                                    className="h-4 w-4 text-slate-400"
+                                                    aria-hidden="true"
+                                                />
+                                                Mis publicaciones
+                                            </Dropdown.Link>
+                                        )}
+                                        {esProductor && (
+                                            <Dropdown.Link
+                                                href={route(
                                                     'solicitudes-compra.index',
                                                 )}
                                             >
@@ -210,6 +243,22 @@ export default function Authenticated({
                                                     aria-hidden="true"
                                                 />
                                                 Solicitudes recibidas
+                                                <GlobitoPendientes
+                                                    cantidad={pendientes}
+                                                />
+                                            </Dropdown.Link>
+                                        )}
+                                        {puedeComprar && (
+                                            <Dropdown.Link
+                                                href={route(
+                                                    'solicitudes-compra.enviadas',
+                                                )}
+                                            >
+                                                <ShoppingBag
+                                                    className="h-4 w-4 text-slate-400"
+                                                    aria-hidden="true"
+                                                />
+                                                Mis solicitudes
                                             </Dropdown.Link>
                                         )}
                                         {inicioAdmin && (
@@ -294,6 +343,20 @@ export default function Authenticated({
                             )}
                             {esProductor && (
                                 <ResponsiveNavLink
+                                    href={route('publicaciones.mias')}
+                                    active={route().current(
+                                        'publicaciones.mias',
+                                    )}
+                                >
+                                    <Package
+                                        className="h-5 w-5"
+                                        aria-hidden="true"
+                                    />
+                                    Mis publicaciones
+                                </ResponsiveNavLink>
+                            )}
+                            {esProductor && (
+                                <ResponsiveNavLink
                                     href={route('solicitudes-compra.index')}
                                     active={route().current(
                                         'solicitudes-compra.index',
@@ -304,6 +367,21 @@ export default function Authenticated({
                                         aria-hidden="true"
                                     />
                                     Solicitudes recibidas
+                                    <GlobitoPendientes cantidad={pendientes} />
+                                </ResponsiveNavLink>
+                            )}
+                            {puedeComprar && (
+                                <ResponsiveNavLink
+                                    href={route('solicitudes-compra.enviadas')}
+                                    active={route().current(
+                                        'solicitudes-compra.enviadas',
+                                    )}
+                                >
+                                    <ShoppingBag
+                                        className="h-5 w-5"
+                                        aria-hidden="true"
+                                    />
+                                    Mis solicitudes
                                 </ResponsiveNavLink>
                             )}
                             {inicioAdmin && (
@@ -369,7 +447,12 @@ export default function Authenticated({
                 </header>
             )}
 
-            <main className="flex-1">{children}</main>
+            <main
+                {...DESTINO_CONTENIDO}
+                className="flex-1 scroll-mt-16 focus:outline-none"
+            >
+                {children}
+            </main>
 
             <PieApp />
         </div>

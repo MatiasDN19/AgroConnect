@@ -6,19 +6,28 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/categoria.dart';
 import '../../models/publicacion.dart';
 import '../../models/usuario.dart';
+import '../../services/alertas_service.dart';
 import '../../services/api_exception.dart';
 import '../../services/auth_service.dart';
 import '../../services/publicaciones_service.dart';
+import '../../services/solicitudes_compra_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/categorias.dart';
 import '../../utils/formato.dart';
 import '../../widgets/auth/partes_auth.dart';
+import '../../widgets/campanita.dart';
 import '../../widgets/categoria_chip.dart';
 import '../../widgets/publicacion_card.dart';
+import '../alertas/alertas_screen.dart';
 import '../auth/login_screen.dart';
+import '../auth/verificar_email_screen.dart';
 import '../favoritos/favoritos_screen.dart';
 import '../perfil/perfil_screen.dart';
+import '../publicaciones/mis_publicaciones_screen.dart';
 import '../publicaciones/publicacion_detail_screen.dart';
+import '../publicaciones/publicacion_form_screen.dart';
+import '../solicitudes/mis_solicitudes_screen.dart';
+import '../solicitudes/solicitudes_recibidas_screen.dart';
 
 /// Cuánto espera el buscador a que se deje de escribir antes de buscar (como
 /// el de la web): así no se manda un pedido por cada letra.
@@ -28,19 +37,38 @@ const esperaBusqueda = Duration(milliseconds: 400);
 /// saludo según el rol, buscador, categorías, lo que pide el Plan Nutrir
 /// (productores), sugeridos y el catálogo. Se actualiza tirando hacia abajo.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.usuario, this.auth, this.servicio});
+  const HomeScreen({
+    super.key,
+    this.usuario,
+    this.auth,
+    this.servicio,
+    this.alertas,
+    this.solicitudes,
+  });
 
   /// Si viene del login ya se conoce; con una sesión guardada se pide a la API.
   final Usuario? usuario;
   final AuthService? auth;
   final PublicacionesService? servicio;
+  final AlertasService? alertas;
+  final SolicitudesCompraService? solicitudes;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late final AuthService _auth = widget.auth ?? AuthService();
+  late final AlertasService _alertas = widget.alertas ?? AlertasService();
+
+  late final SolicitudesCompraService _solicitudes =
+      widget.solicitudes ?? SolicitudesCompraService();
+
+  /// El número del globito de la campanita (KAN-138).
+  int _noLeidas = 0;
+
+  /// Solicitudes por responder, para el globito del menú (KAN-334).
+  int _pendientes = 0;
   late final PublicacionesService _servicio =
       widget.servicio ?? PublicacionesService();
   final _busqueda = TextEditingController();
@@ -59,6 +87,11 @@ class _HomeScreenState extends State<HomeScreen> {
   int? _categoriaId;
   String _textoBuscado = '';
 
+  /// Si el catálogo va por cercanía (KAN-175) en vez de por fecha.
+  bool _porCercania = false;
+  ({double lat, double lng})? get _cerca =>
+      _porCercania ? _usuario?.ubicacion : null;
+
   // El catálogo, de a páginas (KAN-309).
   List<Publicacion> _publicaciones = [];
   int _pagina = 0;
@@ -75,15 +108,62 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_alDesplazar);
+    WidgetsBinding.instance.addObserver(this);
     _cargarTodo();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _espera?.cancel();
     _scroll.dispose();
     _busqueda.dispose();
     super.dispose();
+  }
+
+  /// Al volver a la app (estaba en segundo plano), los globitos se ponen al
+  /// día: mientras tanto pudo llegar una notificación o una solicitud.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado == AppLifecycleState.resumed) _actualizarContadores();
+  }
+
+  /// Los números de la barra: notificaciones sin leer y, para el productor,
+  /// solicitudes por responder. Se piden al abrir el inicio, al
+  /// tirar para actualizar, al volver de otra pantalla y al volver a la app
+  /// (no cada tantos segundos como la web: en el celular gasta batería y
+  /// datos). Si fallan, quedan como estaban: no es para avisar.
+  void _actualizarContadores() {
+    _actualizarNoLeidas();
+    if (_usuario?.esProductor ?? false) _actualizarPendientes();
+  }
+
+  Future<void> _actualizarPendientes() async {
+    try {
+      final cantidad = await _solicitudes.cantidadPendientes();
+      if (mounted) setState(() => _pendientes = cantidad);
+    } on ApiException {
+      // Igual que las notificaciones.
+    }
+  }
+
+  Future<void> _actualizarNoLeidas() async {
+    try {
+      final cantidad = await _alertas.cantidadNoLeidas();
+      if (mounted) setState(() => _noLeidas = cantidad);
+    } on ApiException {
+      // Sin conexión o sesión vencida: lo resuelve la carga del inicio.
+    }
+  }
+
+  void _abrirAlertas() =>
+      _irA(AlertasScreen(servicio: _alertas, usuario: _usuario, auth: _auth));
+
+  /// Abre [pantalla] y, al volver, actualiza los globitos.
+  Future<void> _irA(Widget pantalla) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => pantalla));
+    if (mounted) _actualizarContadores();
   }
 
   /// Todo el inicio (al abrir y al tirar para actualizar). Si falla algo
@@ -91,6 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// el catálogo, se avisa.
   Future<void> _cargarTodo() async {
     final pedido = ++_pedido;
+    _actualizarContadores();
     setState(() {
       _cargando = _publicaciones.isEmpty;
       _error = null;
@@ -99,7 +180,11 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final usuario = _usuario ?? await _auth.usuarioActual();
       final resultados = await Future.wait<Object>([
-        _servicio.listar(categoriaId: _categoriaId, busqueda: _textoBuscado),
+        _servicio.listar(
+          categoriaId: _categoriaId,
+          busqueda: _textoBuscado,
+          cerca: _cerca,
+        ),
         _servicio.sugeridas().catchError((Object _) => <Publicacion>[]),
         if (usuario.esProductor)
           _servicio.demandaPlanNutrir().catchError(
@@ -107,6 +192,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
       ]);
       if (!mounted) return;
+      // Recién ahora se sabe si es productor (con la sesión guardada).
+      if (_usuario == null && usuario.esProductor) _actualizarPendientes();
       setState(() {
         _usuario = usuario;
         _sugeridas = resultados[1] as List<Publicacion>;
@@ -138,6 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final pagina = await _servicio.listar(
         categoriaId: _categoriaId,
         busqueda: _textoBuscado,
+        cerca: _cerca,
       );
       if (mounted && pedido == _pedido) {
         setState(() => _aplicar(pagina, reemplazar: true));
@@ -169,6 +257,7 @@ class _HomeScreenState extends State<HomeScreen> {
         pagina: _pagina + 1,
         categoriaId: _categoriaId,
         busqueda: _textoBuscado,
+        cerca: _cerca,
       );
       if (mounted && pedido == _pedido) {
         setState(() => _aplicar(pagina, reemplazar: false));
@@ -226,43 +315,99 @@ class _HomeScreenState extends State<HomeScreen> {
     _recargarCatalogo();
   }
 
+  void _ordenar({required bool porCercania}) {
+    if (porCercania == _porCercania) return;
+    _porCercania = porCercania;
+    _recargarCatalogo();
+  }
+
   void _abrir(Publicacion publicacion) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PublicacionDetailScreen(
-          id: publicacion.id,
-          inicial: publicacion,
-          servicio: _servicio,
-          usuario: _usuario,
-          auth: _auth,
-        ),
+    _irA(
+      PublicacionDetailScreen(
+        id: publicacion.id,
+        inicial: publicacion,
+        servicio: _servicio,
+        usuario: _usuario,
+        auth: _auth,
       ),
     );
   }
 
-  void _abrirFavoritos() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => FavoritosScreen(
+  /// "Nueva publicación" (KAN-97). Desde el Plan Nutrir, con el producto que
+  /// piden ya completado. Al publicar, el catálogo se actualiza.
+  Future<void> _publicar([DemandaPlanNutrir? demanda]) async {
+    final nueva = await Navigator.of(context).push(
+      MaterialPageRoute<Publicacion>(
+        builder: (_) => PublicacionFormScreen(
+          precarga: demanda,
           servicio: _servicio,
           usuario: _usuario,
           auth: _auth,
         ),
       ),
     );
+    if (!mounted || nueva == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('¡Listo! Publicaste “${nueva.titulo}”.'),
+          action: SnackBarAction(label: 'Ver', onPressed: () => _abrir(nueva)),
+          persist: false, // con una acción, si no, queda fijo
+        ),
+      );
+    _cargarTodo();
+  }
+
+  /// Al volver se actualiza el catálogo: pudo pausar o editar alguna.
+  Future<void> _abrirMisPublicaciones() async {
+    await _irA(
+      MisPublicacionesScreen(
+        servicio: _servicio,
+        usuario: _usuario,
+        auth: _auth,
+      ),
+    );
+    if (mounted) _cargarTodo();
+  }
+
+  void _abrirFavoritos() {
+    _irA(FavoritosScreen(servicio: _servicio, usuario: _usuario, auth: _auth));
+  }
+
+  void _abrirMisSolicitudes() {
+    _irA(MisSolicitudesScreen(usuario: _usuario, auth: _auth));
+  }
+
+  void _abrirSolicitudes() {
+    _irA(SolicitudesRecibidasScreen(usuario: _usuario, auth: _auth));
   }
 
   void _abrirPerfil() {
     final usuario = _usuario;
     if (usuario == null) return;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PerfilScreen(
-          usuario: usuario,
-          auth: _auth,
-          alCerrarSesion: _cerrarSesion,
-          alEliminarCuenta: _cuentaEliminada,
-        ),
+    _irA(
+      PerfilScreen(
+        usuario: usuario,
+        auth: _auth,
+        alCambiar: (nuevo) => setState(() => _usuario = nuevo),
+        alCerrarSesion: _cerrarSesion,
+        alEliminarCuenta: _cuentaEliminada,
+      ),
+    );
+  }
+
+  void _verificarEmail() {
+    final usuario = _usuario;
+    if (usuario == null) return;
+    _irA(
+      VerificarEmailScreen(
+        usuario: usuario,
+        auth: _auth,
+        alSeguir: (context, nuevo) {
+          setState(() => _usuario = nuevo);
+          Navigator.of(context).pop();
+        },
       ),
     );
   }
@@ -311,11 +456,26 @@ class _HomeScreenState extends State<HomeScreen> {
                   usuario: usuario,
                   alAbrirPerfil: _abrirPerfil,
                   alAbrirFavoritos: _abrirFavoritos,
+                  alAbrirMisPublicaciones: _abrirMisPublicaciones,
+                  alAbrirSolicitudes: _abrirSolicitudes,
+                  alAbrirMisSolicitudes: _abrirMisSolicitudes,
+                  noLeidas: _noLeidas,
+                  pendientes: _pendientes,
+                  alAbrirAlertas: _abrirAlertas,
                   alCerrarSesion: _cerrarSesion,
                 ),
               ),
+              if (usuario != null && !usuario.emailVerificado)
+                SliverToBoxAdapter(
+                  child: _AvisoEmail(alTocar: _verificarEmail),
+                ),
               if (usuario != null)
-                SliverToBoxAdapter(child: _BannerBienvenida(usuario: usuario)),
+                SliverToBoxAdapter(
+                  child: _BannerBienvenida(
+                    usuario: usuario,
+                    alPublicar: _publicar,
+                  ),
+                ),
               SliverToBoxAdapter(
                 child: _Buscador(controller: _busqueda, alCambiar: _alEscribir),
               ),
@@ -328,7 +488,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               if (_demanda.isNotEmpty && !buscando && _categoriaId == null)
-                SliverToBoxAdapter(child: _PlanNutrir(demanda: _demanda)),
+                SliverToBoxAdapter(
+                  child: _PlanNutrir(demanda: _demanda, alPublicar: _publicar),
+                ),
               if (_sugeridas.isNotEmpty && !buscando && _categoriaId == null)
                 SliverToBoxAdapter(
                   child: _Sugeridos(sugeridas: _sugeridas, alAbrir: _abrir),
@@ -341,6 +503,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       : _total,
                 ),
               ),
+              // Solo con la ubicación cargada en el perfil.
+              if (usuario?.ubicacion != null)
+                SliverToBoxAdapter(
+                  child: _Orden(
+                    porCercania: _porCercania,
+                    alElegir: (cerca) => _ordenar(porCercania: cerca),
+                  ),
+                ),
               ..._catalogo(buscando),
               SliverToBoxAdapter(
                 child: SizedBox(
@@ -468,12 +638,24 @@ class _BarraSuperior extends StatelessWidget {
     required this.usuario,
     required this.alAbrirPerfil,
     required this.alAbrirFavoritos,
+    required this.alAbrirMisPublicaciones,
+    required this.alAbrirSolicitudes,
+    required this.alAbrirMisSolicitudes,
+    required this.noLeidas,
+    required this.pendientes,
+    required this.alAbrirAlertas,
     required this.alCerrarSesion,
   });
 
   final Usuario? usuario;
   final VoidCallback alAbrirPerfil;
   final VoidCallback alAbrirFavoritos;
+  final VoidCallback alAbrirMisPublicaciones;
+  final VoidCallback alAbrirSolicitudes;
+  final VoidCallback alAbrirMisSolicitudes;
+  final int noLeidas;
+  final int pendientes;
+  final VoidCallback alAbrirAlertas;
   final VoidCallback alCerrarSesion;
 
   @override
@@ -489,8 +671,17 @@ class _BarraSuperior extends StatelessWidget {
             excludeFromSemantics: true,
           ),
           const SizedBox(width: 8),
-          Text('AgroConnect', style: Theme.of(context).textTheme.titleLarge),
-          const Spacer(),
+          // Con la letra agrandada, el nombre cede lugar a la campanita y al
+          // menú (que no pueden achicarse).
+          Expanded(
+            child: Text(
+              'AgroConnect',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          Campanita(noLeidas: noLeidas, alTocar: alAbrirAlertas),
           // Aunque no se hayan podido cargar los datos (sin conexión), el
           // menú está, así siempre se puede cerrar la sesión.
           PopupMenuButton<void>(
@@ -534,6 +725,53 @@ class _BarraSuperior extends StatelessWidget {
                     ],
                   ),
                 ),
+                // Publicar y recibir solicitudes, solo los productores.
+                if (u.esProductor) ...[
+                  PopupMenuItem<void>(
+                    onTap: alAbrirMisPublicaciones,
+                    child: const Row(
+                      children: [
+                        Icon(LucideIcons.package, size: 20),
+                        SizedBox(width: 10),
+                        Flexible(child: Text('Mis publicaciones')),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem<void>(
+                    onTap: alAbrirSolicitudes,
+                    child: Row(
+                      children: [
+                        const Icon(LucideIcons.inbox, size: 20),
+                        const SizedBox(width: 10),
+                        const Flexible(child: Text('Solicitudes')),
+                        if (pendientes > 0) ...[
+                          const SizedBox(width: 8),
+                          // Ámbar, como en la web (KAN-276).
+                          Badge(
+                            backgroundColor: AppColors.ambar,
+                            textColor: const Color(0xFF451A03), // amber-950
+                            label: Text(
+                              pendientes > 9 ? '9+' : '$pendientes',
+                              semanticsLabel: '$pendientes por responder',
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+                // Las que mandó: todos compran menos el admin (modera).
+                if (!u.esAdmin)
+                  PopupMenuItem<void>(
+                    onTap: alAbrirMisSolicitudes,
+                    child: const Row(
+                      children: [
+                        Icon(LucideIcons.shoppingBag, size: 20),
+                        SizedBox(width: 10),
+                        Flexible(child: Text('Mis solicitudes')),
+                      ],
+                    ),
+                  ),
               ],
               PopupMenuItem<void>(
                 onTap: alAbrirFavoritos,
@@ -564,7 +802,7 @@ class _BarraSuperior extends StatelessWidget {
                 child: u == null
                     ? const Icon(LucideIcons.user, color: Colors.white)
                     : Text(
-                        _iniciales(u.nombre),
+                        iniciales(u.nombre),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 13,
@@ -578,18 +816,13 @@ class _BarraSuperior extends StatelessWidget {
       ),
     );
   }
-
-  static String _iniciales(String nombre) {
-    final partes = nombre.trim().split(RegExp(r'\s+'));
-    final letras = partes.take(2).map((p) => p.isEmpty ? '' : p[0]).join();
-    return letras.toUpperCase();
-  }
 }
 
 class _BannerBienvenida extends StatelessWidget {
-  const _BannerBienvenida({required this.usuario});
+  const _BannerBienvenida({required this.usuario, required this.alPublicar});
 
   final Usuario usuario;
+  final VoidCallback alPublicar;
 
   @override
   Widget build(BuildContext context) {
@@ -624,6 +857,19 @@ class _BannerBienvenida extends StatelessWidget {
               bajada,
               style: const TextStyle(color: Colors.white, height: 1.4),
             ),
+            if (usuario.esProductor) ...[
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: alPublicar,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.ambar,
+                  foregroundColor: const Color(0xFF451A03), // amber-950
+                  minimumSize: const Size(0, 46),
+                ),
+                icon: const Icon(LucideIcons.plus, size: 20),
+                label: const Text('Nueva publicación'),
+              ),
+            ],
           ],
         ),
       ),
@@ -710,9 +956,10 @@ class _Categorias extends StatelessWidget {
 }
 
 class _PlanNutrir extends StatelessWidget {
-  const _PlanNutrir({required this.demanda});
+  const _PlanNutrir({required this.demanda, required this.alPublicar});
 
   final List<DemandaPlanNutrir> demanda;
+  final ValueChanged<DemandaPlanNutrir> alPublicar;
 
   @override
   Widget build(BuildContext context) {
@@ -774,6 +1021,15 @@ class _PlanNutrir extends StatelessWidget {
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           color: AppColors.exito,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Publicar ${d.producto}',
+                        onPressed: () => alPublicar(d),
+                        icon: const Icon(
+                          LucideIcons.circlePlus,
+                          size: 22,
+                          color: AppColors.azulProfundo,
                         ),
                       ),
                     ],
@@ -861,6 +1117,81 @@ class _TituloCatalogo extends StatelessWidget {
       bajada: n == null
           ? null
           : (n == 1 ? '1 publicación' : '$n publicaciones'),
+    );
+  }
+}
+
+/// "Más recientes" o "Más cercanas" (KAN-175), como en la web.
+class _Orden extends StatelessWidget {
+  const _Orden({required this.porCercania, required this.alElegir});
+
+  final bool porCercania;
+  final ValueChanged<bool> alElegir;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Wrap(
+        spacing: 8,
+        children: [
+          for (final (cerca, texto) in const [
+            (false, 'Más recientes'),
+            (true, 'Más cercanas'),
+          ])
+            ChoiceChip(
+              label: Text(texto),
+              selected: porCercania == cerca,
+              onSelected: (_) => alElegir(cerca),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Mientras no verifique el email (KAN-330): un aviso suave que lleva a la
+/// pantalla para hacerlo.
+class _AvisoEmail extends StatelessWidget {
+  const _AvisoEmail({required this.alTocar});
+
+  final VoidCallback alTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Material(
+        color: const Color(0xFFFFFBEB), // amber-50
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: Color(0xFFFDE68A)), // amber-200
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: alTocar,
+          child: const Padding(
+            padding: EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Icon(
+                  LucideIcons.mailWarning,
+                  size: 20,
+                  color: Color(0xFFD97706), // amber-600
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Verificá tu email para publicar y solicitar compras.',
+                    style: TextStyle(color: Color(0xFF451A03)), // amber-950
+                  ),
+                ),
+                Icon(LucideIcons.chevronRight, size: 18),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

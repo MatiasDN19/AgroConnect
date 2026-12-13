@@ -104,7 +104,7 @@ export default function ComoFunciona() {
                                             className={`max-w-[75%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
                                                 esProductor
                                                     ? 'rounded-br-sm bg-white text-marca-tinta'
-                                                    : 'rounded-bl-sm bg-marca-azul text-white'
+                                                    : 'rounded-bl-sm bg-marca-azul-profundo text-white'
                                             }`}
                                         >
                                             {mensaje.texto}

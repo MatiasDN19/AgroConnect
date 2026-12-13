@@ -41,12 +41,14 @@ const PESTANAS: { valor: EstadoSolicitud; etiqueta: string }[] = [
     { valor: 'pendiente', etiqueta: 'Pendientes' },
     { valor: 'aceptada', etiqueta: 'Aceptadas' },
     { valor: 'rechazada', etiqueta: 'Rechazadas' },
+    { valor: 'cancelada', etiqueta: 'Canceladas' },
 ];
 
 const VACIO: Record<EstadoSolicitud, string> = {
     pendiente: 'No tenés solicitudes por responder.',
     aceptada: 'Todavía no aceptaste ninguna solicitud.',
     rechazada: 'No rechazaste ninguna solicitud.',
+    cancelada: 'Ningún comprador canceló una solicitud.',
 };
 
 const formatoFecha = new Intl.DateTimeFormat('es-AR', {
@@ -149,7 +151,7 @@ export default function Index({
                                         className={
                                             activa
                                                 ? 'text-white/80'
-                                                : 'text-slate-400'
+                                                : 'text-slate-500'
                                         }
                                     >
                                         ({cantidad(valor)})
@@ -320,6 +322,13 @@ function TarjetaSolicitud({
             {solicitud.estado === 'rechazada' && (
                 <p className="text-sm text-gray-500">
                     La rechazaste el{' '}
+                    {formatoFecha.format(new Date(solicitud.updated_at))}.
+                </p>
+            )}
+
+            {solicitud.estado === 'cancelada' && (
+                <p className="text-sm text-gray-500">
+                    El comprador la canceló el{' '}
                     {formatoFecha.format(new Date(solicitud.updated_at))}.
                 </p>
             )}

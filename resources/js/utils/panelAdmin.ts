@@ -3,6 +3,7 @@ import {
     CircleDollarSign,
     FileText,
     Flag,
+    History,
     LucideIcon,
     Settings,
     Tags,
@@ -65,6 +66,13 @@ export const SECCIONES_ADMIN: SeccionAdmin[] = [
         ruta: 'admin.referencias.index',
         activo: 'admin.referencias.*',
         icono: CircleDollarSign,
+    },
+    {
+        // Registro de lo que hicieron los administradores (KAN-315).
+        nombre: 'Actividad',
+        ruta: 'admin.actividad.index',
+        activo: 'admin.actividad.*',
+        icono: History,
     },
     {
         nombre: 'Configuración',

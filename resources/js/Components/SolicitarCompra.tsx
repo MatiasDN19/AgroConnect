@@ -7,6 +7,7 @@ import { Publicacion } from '@/types';
 import { formatearPrecio } from '@/utils/formato';
 import { useForm } from '@inertiajs/react';
 import {
+    Ban,
     CheckCircle2,
     Clock,
     LucideIcon,
@@ -17,7 +18,9 @@ import {
 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 
-export type EstadoSolicitud = 'pendiente' | 'aceptada' | 'rechazada';
+// "cancelada" la pone el comprador, desde "Mis solicitudes" (KAN-316) o la app.
+export type EstadoSolicitud =
+    'pendiente' | 'aceptada' | 'rechazada' | 'cancelada';
 
 // Lo que manda PublicacionController::show() en `mi_solicitud` (la última del usuario).
 export type MiSolicitud = { estado: EstadoSolicitud; created_at: string };
@@ -49,6 +52,12 @@ const AVISO_ESTADO: Record<
         Icono: XCircle,
         titulo: 'El productor rechazó tu solicitud',
         texto: 'Podés volver a intentarlo, por ejemplo con otra cantidad o fecha de retiro.',
+        clases: 'bg-gray-50 text-gray-800',
+    },
+    cancelada: {
+        Icono: Ban,
+        titulo: 'Cancelaste tu solicitud',
+        texto: 'Si cambiaste de idea, podés volver a solicitar cuando quieras.',
         clases: 'bg-gray-50 text-gray-800',
     },
 };
@@ -100,7 +109,7 @@ export default function SolicitarCompra({
     };
 
     const aviso = miSolicitud ? AVISO_ESTADO[miSolicitud.estado] : null;
-    // Con una pendiente se espera la respuesta; aceptada o rechazada, se puede pedir de nuevo.
+    // Con una pendiente se espera la respuesta; en los demás estados se puede pedir de nuevo.
     const puedeSolicitar = disponible && miSolicitud?.estado !== 'pendiente';
 
     return (

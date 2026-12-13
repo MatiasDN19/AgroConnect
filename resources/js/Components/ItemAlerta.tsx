@@ -1,6 +1,7 @@
 import { Alerta } from '@/utils/alertas';
 import { haceCuanto } from '@/utils/fecha';
 import {
+    Ban,
     Bell,
     CircleCheck,
     CircleX,
@@ -28,6 +29,10 @@ const ESTILO_TIPO: Record<string, { Icono: LucideIcon; color: string }> = {
     solicitud_compra_rechazada: {
         Icono: CircleX,
         color: 'bg-red-50 text-red-600',
+    },
+    solicitud_compra_cancelada: {
+        Icono: Ban,
+        color: 'bg-slate-100 text-slate-600',
     },
     nueva_resena: { Icono: Star, color: 'bg-amber-50 text-amber-600' },
     denuncia_resuelta: { Icono: Flag, color: 'bg-slate-100 text-slate-600' },
@@ -74,7 +79,7 @@ export default function ItemAlerta({
                 >
                     {alerta.mensaje}
                 </span>
-                <span className="mt-0.5 block text-xs text-slate-400">
+                <span className="mt-0.5 block text-xs text-slate-600">
                     {haceCuanto(alerta.created_at)}
                 </span>
             </span>

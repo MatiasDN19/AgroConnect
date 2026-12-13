@@ -11,8 +11,10 @@ import '../../services/publicaciones_service.dart';
 import '../../services/solicitudes_compra_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/categorias.dart';
+import '../../utils/estado_publicacion.dart';
 import '../../utils/formato.dart';
 import '../../utils/whatsapp.dart';
+import '../../widgets/acciones_publicacion.dart';
 import '../../widgets/auth/partes_auth.dart';
 import '../../widgets/aviso_verificar_email.dart';
 import '../../widgets/barra_compra.dart';
@@ -21,6 +23,8 @@ import '../../widgets/hoja_denuncia.dart';
 import '../../widgets/hoja_solicitud_compra.dart';
 import '../../widgets/seccion_resenas.dart';
 import '../../widgets/whatsapp_button.dart';
+import '../productores/perfil_productor_screen.dart';
+import 'publicacion_form_screen.dart';
 
 /// Detalle de una publicación (KAN-118): galería, precio, stock, descripción
 /// y el productor con su teléfono. Arranca mostrando lo que ya se sabía por
@@ -30,8 +34,8 @@ import '../../widgets/whatsapp_button.dart';
 /// el menú ⋮ para denunciarla (KAN-133).
 /// Abajo, una barra fija para solicitar la compra (KAN-120).
 ///
-/// Se suman en sus tarjetas: localidad y distancia (KAN-335) y cambiar el
-/// estado (KAN-107).
+/// El dueño, en cambio, la puede editar (KAN-102) y cambiarle el estado
+/// (KAN-107).
 class PublicacionDetailScreen extends StatefulWidget {
   const PublicacionDetailScreen({
     super.key,
@@ -89,9 +93,10 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
   late final SolicitudesCompraService _solicitudes =
       widget.solicitudes ?? SolicitudesCompraService();
 
-  /// Si ya la denunció en esta visita. La API todavía no dice si había una
-  /// denuncia de antes (KAN-355): si la repite, el error lo explica.
+  /// Si ya la denunció: lo dice el detalle, o acaba de hacerlo acá.
   bool _yaDenuncio = false;
+
+  bool _cambiandoEstado = false;
 
   int? get _usuarioId => widget.usuario?.id;
 
@@ -130,9 +135,8 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
           _publicacion = publicacion;
           _completa = true;
           _esFavorito = publicacion.esFavorito;
-          // Si la API no la manda todavía (KAN-355), se queda la que se
-          // mandó desde acá.
           _miSolicitud = publicacion.miSolicitud ?? _miSolicitud;
+          _yaDenuncio = _yaDenuncio || publicacion.yaDenunciada;
         });
       }
     } on NoEncontrado {
@@ -266,6 +270,57 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
         ),
       );
 
+  /// Editar y cambiar el estado: el dueño o un admin, como en la web.
+  bool _puedeEditar(Publicacion p) =>
+      _completa &&
+      !p.estaBloqueada &&
+      ((_usuarioId != null && _usuarioId == p.productor.id) ||
+          widget.usuario?.rol == Roles.admin);
+
+  Future<void> _editar() async {
+    final guardada = await Navigator.of(context).push(
+      MaterialPageRoute<Publicacion>(
+        builder: (_) => PublicacionFormScreen(
+          publicacionId: widget.id,
+          servicio: _servicio,
+          usuario: widget.usuario,
+          auth: widget.auth,
+        ),
+      ),
+    );
+    if (!mounted || guardada == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Guardamos los cambios.')));
+    _cargar();
+  }
+
+  Future<void> _cambiarEstado(Publicacion p, String estado) async {
+    if (_cambiandoEstado) return;
+    setState(() => _cambiandoEstado = true);
+    final cambio = await cambiarEstadoPublicacion(
+      context,
+      publicacion: p,
+      estado: estado,
+      servicio: _servicio,
+    );
+    if (mounted && cambio) await _cargar();
+    if (mounted) setState(() => _cambiandoEstado = false);
+  }
+
+  void _abrirProductor(int id) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PerfilProductorScreen(
+          id: id,
+          servicio: _servicio,
+          usuario: widget.usuario,
+          auth: widget.auth,
+        ),
+      ),
+    );
+  }
+
   /// La barra de compra, o null si no corresponde: al dueño y al admin no se
   /// les muestra; pausada o vendida, solo si ya había una solicitud (para
   /// ver en qué quedó), como la web.
@@ -369,6 +424,26 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
                 _Precio(publicacion: p),
                 const SizedBox(height: 6),
                 _StockYResenas(publicacion: p),
+                if (p.pausadaSinStock) ...[
+                  const SizedBox(height: 12),
+                  _AvisoSinStock(esDueno: _usuarioId == p.productor.id),
+                ],
+                if (p.estaBloqueada) ...[
+                  const SizedBox(height: 12),
+                  AvisoError(
+                    'La bloqueó un administrador.'
+                    '${p.motivoBloqueo == null ? '' : ' Motivo: ${p.motivoBloqueo}'}',
+                  ),
+                ],
+                if (_puedeEditar(p)) ...[
+                  const SizedBox(height: 12),
+                  AccionesPublicacion(
+                    publicacion: p,
+                    ocupada: _cambiandoEstado,
+                    alEditar: _editar,
+                    alCambiarEstado: (estado) => _cambiarEstado(p, estado),
+                  ),
+                ],
                 if (_error != null) ...[
                   const SizedBox(height: 16),
                   AvisoError(_error!),
@@ -397,6 +472,7 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
                     child: _Productor(
                       publicacion: p,
                       esDueno: _usuarioId == p.productor.id,
+                      alAbrirPerfil: () => _abrirProductor(p.productor.id),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -457,6 +533,8 @@ class _GaleriaState extends State<_Galeria> {
     return Stack(
       fit: StackFit.expand,
       children: [
+        // Mientras carga la foto, que no quede un hueco en blanco.
+        const ColoredBox(color: Color(0xFFE2E8F0)),
         PageView.builder(
           itemCount: fotos.length,
           onPageChanged: (i) => setState(() => _actual = i),
@@ -598,12 +676,7 @@ class _Etiquetas extends StatelessWidget {
         if (!p.estaActiva)
           _Etiqueta(
             icono: LucideIcons.circlePause,
-            texto: switch (p.estado) {
-              'pausada' => 'Pausada',
-              'vendida' => 'Vendida',
-              'bloqueada' => 'Bloqueada',
-              final otro => otro,
-            },
+            texto: chipEstado(p.estado).texto,
             fondo: const Color(0xFFF1F5F9), // slate-100
             color: AppColors.texto2,
           ),
@@ -740,6 +813,29 @@ class _StockYResenas extends StatelessWidget {
   }
 }
 
+/// La pausa automática (KAN-180/234), con el mismo texto que la web.
+class _AvisoSinStock extends StatelessWidget {
+  const _AvisoSinStock({required this.esDueno});
+
+  final bool esDueno;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB), // amber-50
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        'Esta publicación se pausó automáticamente por falta de stock.'
+        '${esDueno ? ' Al reponerlo vuelve a estar activa.' : ''}',
+        style: const TextStyle(color: Color(0xFF78350F)), // amber-900
+      ),
+    );
+  }
+}
+
 class _Seccion extends StatelessWidget {
   const _Seccion({required this.titulo, required this.child});
 
@@ -760,12 +856,27 @@ class _Seccion extends StatelessWidget {
 }
 
 class _Productor extends StatelessWidget {
-  const _Productor({required this.publicacion, required this.esDueno});
+  const _Productor({
+    required this.publicacion,
+    required this.esDueno,
+    required this.alAbrirPerfil,
+  });
 
   final Publicacion publicacion;
   final bool esDueno;
+  final VoidCallback alAbrirPerfil;
 
   Productor get productor => publicacion.productor;
+
+  /// "Laguna Naineck · a 12 km" (KAN-335): lo que haya, o null. Al dueño no se
+  /// le muestra la distancia (sería a sí mismo).
+  String? get _ubicacion {
+    final km = esDueno ? null : publicacion.distanciaKm;
+    final partes = [?productor.localidad, if (km != null) textoDistancia(km)];
+    if (partes.isEmpty) return null;
+    // Si solo está la distancia, arranca con mayúscula: "A 12 km".
+    return partes.join(' · ').replaceFirst(RegExp('^a '), 'A ');
+  }
 
   Future<void> _llamar(BuildContext context, String telefono) async {
     final numero = telefono.replaceAll(RegExp(r'[^\d+]'), '');
@@ -833,6 +944,7 @@ class _Productor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final telefono = productor.telefono;
+    final ubicacion = _ubicacion;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -874,12 +986,45 @@ class _Productor extends StatelessWidget {
                             color: Color(0xFF92400E), // amber-800
                           ),
                         ),
+                      if (ubicacion != null) ...[
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            const Icon(
+                              LucideIcons.mapPin,
+                              size: 14,
+                              color: AppColors.azulProfundo,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                ubicacion,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.texto2,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: alAbrirPerfil,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.azulProfundo,
+                  padding: EdgeInsets.zero,
+                ),
+                child: const Text('Ver perfil y otras publicaciones'),
+              ),
+            ),
+            const SizedBox(height: 4),
             _contacto(context, telefono),
           ],
         ),

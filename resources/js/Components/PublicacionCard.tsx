@@ -135,7 +135,7 @@ export default function PublicacionCard({
                         </span>
                     ) : (
                         publicacion.puntuacion_promedio === null && (
-                            <span className="shrink-0 text-xs text-gray-400">
+                            <span className="shrink-0 text-xs text-gray-500">
                                 Sin reseñas
                             </span>
                         )

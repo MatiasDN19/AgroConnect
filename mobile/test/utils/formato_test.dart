@@ -62,4 +62,48 @@ void main() {
     expect(p.portadaUrl, endsWith('/storage/publicaciones/9/foto.webp'));
     expect(p.portadaUrl, isNot(contains('otro')));
   });
+
+  test('hace cuánto, como la web', () {
+    final ahora = DateTime(2026, 12, 7, 18);
+    String antes(Duration d) => haceCuanto(ahora.subtract(d), ahora);
+    expect(antes(const Duration(seconds: 10)), 'recién');
+    expect(antes(const Duration(seconds: 50)), 'hace 50 segundos');
+    expect(antes(const Duration(minutes: 1)), 'hace 1 minuto');
+    expect(antes(const Duration(minutes: 5)), 'hace 5 minutos');
+    expect(antes(const Duration(hours: 1)), 'hace 1 hora');
+    expect(antes(const Duration(hours: 23)), 'hace 23 horas');
+    expect(antes(const Duration(days: 1)), 'ayer');
+    expect(antes(const Duration(days: 2)), 'anteayer');
+    expect(antes(const Duration(days: 3)), 'hace 3 días');
+    expect(antes(const Duration(days: 7)), 'la semana pasada');
+    expect(antes(const Duration(days: 14)), 'hace 2 semanas');
+    expect(antes(const Duration(days: 40)), 'el mes pasado');
+    expect(antes(const Duration(days: 400)), 'el año pasado');
+  });
+
+  test('lee el precio como se escribe acá', () {
+    for (final (texto, precio) in [
+      ('1500', 1500.0),
+      (' 1500 ', 1500.0),
+      ('1.500', 1500.0),
+      ('1.234.567', 1234567.0),
+      ('1500,50', 1500.5),
+      ('1.500,50', 1500.5),
+      ('1500.50', 1500.5),
+      ('0', 0.0),
+    ]) {
+      expect(leerPrecio(texto), precio, reason: texto);
+    }
+    for (final texto in ['', 'abc', '1,2,3', '.', '1.2.3']) {
+      expect(leerPrecio(texto), isNull, reason: texto);
+    }
+  });
+
+  test('el precio para editar se vuelve a leer igual', () {
+    for (final precio in [0.0, 1500.0, 650.5, 99.99, 9999999.99]) {
+      expect(leerPrecio(precioParaEditar(precio)), precio);
+    }
+    expect(precioParaEditar(1500), '1500');
+    expect(precioParaEditar(650.5), '650,50');
+  });
 }

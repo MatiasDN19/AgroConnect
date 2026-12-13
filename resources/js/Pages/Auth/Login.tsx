@@ -117,7 +117,7 @@ export default function Login({
                     {canResetPassword && (
                         <Link
                             href={route('password.request')}
-                            className="rounded text-sm font-medium text-marca-azul hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
+                            className="rounded text-sm font-medium text-marca-azul-profundo hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
                         >
                             ¿Olvidaste tu contraseña?
                         </Link>
@@ -138,7 +138,7 @@ export default function Login({
                 <Link
                     href={route('register')}
                     {...PRECARGA}
-                    className="font-semibold text-marca-azul hover:underline"
+                    className="font-semibold text-marca-azul-profundo hover:underline"
                 >
                     Registrate
                 </Link>

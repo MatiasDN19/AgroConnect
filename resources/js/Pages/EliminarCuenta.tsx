@@ -1,5 +1,6 @@
 import Navegacion from '@/Components/Landing/Navegacion';
 import Pie from '@/Components/Landing/Pie';
+import { DESTINO_CONTENIDO } from '@/Components/SaltarAlContenido';
 import { PageProps, User } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
 import {
@@ -45,7 +46,10 @@ export default function EliminarCuenta() {
 
             <Navegacion usuario={usuario} />
 
-            <main className="mx-auto max-w-3xl px-4 pb-20 pt-8 sm:px-6">
+            <main
+                {...DESTINO_CONTENIDO}
+                className="mx-auto max-w-3xl px-4 pb-20 pt-8 focus:outline-none sm:px-6"
+            >
                 <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-600 ring-1 ring-red-100">
                     <Trash2 className="h-7 w-7" aria-hidden="true" />
                 </span>
@@ -82,7 +86,7 @@ export default function EliminarCuenta() {
                                 <li>
                                     <Link
                                         href={route('login')}
-                                        className="font-medium text-marca-azul underline-offset-2 hover:underline"
+                                        className="font-medium text-marca-azul-profundo underline-offset-2 hover:underline"
                                     >
                                         Ingresá
                                     </Link>{' '}
@@ -125,7 +129,7 @@ export default function EliminarCuenta() {
                             Escribinos a{' '}
                             <a
                                 href={`mailto:${email}?subject=${asunto}`}
-                                className="break-all font-medium text-marca-azul underline-offset-2 hover:underline"
+                                className="break-all font-medium text-marca-azul-profundo underline-offset-2 hover:underline"
                             >
                                 {email}
                             </a>{' '}

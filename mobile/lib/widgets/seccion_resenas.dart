@@ -23,7 +23,8 @@ import 'hoja_resena.dart';
 /// (con "Reenviar el email") en vez de dejar completar algo que la API va a
 /// rechazar.
 ///
-/// Se suma en su tarjeta: la insignia "Compra verificada" (KAN-332).
+/// Quien compró por AgroConnect lleva la insignia "Compra verificada"
+/// (KAN-332).
 class SeccionResenas extends StatefulWidget {
   const SeccionResenas({
     super.key,
@@ -243,6 +244,7 @@ class _ItemResena extends StatelessWidget {
                   color: AppColors.tinta,
                 ),
               ),
+              if (r.compraVerificada) const _CompraVerificada(),
               Text(
                 formatearFecha(r.fecha),
                 style: const TextStyle(fontSize: 12, color: AppColors.texto2),
@@ -254,6 +256,44 @@ class _ItemResena extends StatelessWidget {
             Text(r.comentario!, style: const TextStyle(height: 1.45)),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Como InsigniaSocio pero en verde, para que no se confundan.
+class _CompraVerificada extends StatelessWidget {
+  const _CompraVerificada();
+
+  static const _verde = Color(0xFF166534); // green-800
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Le compró a este productor por AgroConnect',
+      triggerMode: TooltipTriggerMode.tap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: const Color(0xFFDCFCE7), // green-100
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFF86EFAC)), // green-300
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(LucideIcons.circleCheck, size: 13, color: _verde),
+            SizedBox(width: 3),
+            Text(
+              'Compra verificada',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: _verde,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

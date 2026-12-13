@@ -123,6 +123,8 @@ class CambiarPantalla extends StatelessWidget {
 /// Pasa a otra pantalla de cuenta con un fundido corto (sin el deslizamiento
 /// lateral, que se siente como "ir para adelante").
 Route<void> rutaAuth(Widget pantalla) => PageRouteBuilder<void>(
+  // Para saber si ya se está en el login (ver utils/sesion_perdida.dart).
+  settings: RouteSettings(name: nombreDeRuta(pantalla.runtimeType)),
   transitionDuration: const Duration(milliseconds: 220),
   pageBuilder: (_, _, _) => pantalla,
   transitionsBuilder: (_, animacion, _, hijo) => FadeTransition(
@@ -130,3 +132,5 @@ Route<void> rutaAuth(Widget pantalla) => PageRouteBuilder<void>(
     child: hijo,
   ),
 );
+
+String nombreDeRuta(Type pantalla) => '$pantalla';

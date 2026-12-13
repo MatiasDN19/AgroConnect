@@ -416,7 +416,7 @@ function FilaLectura({
                     <Icono className="h-4 w-4" aria-hidden="true" />
                 </span>
                 {nombreCategoria}
-                <span className="text-slate-400 md:hidden">
+                <span className="text-slate-500 md:hidden">
                     · {referencia.unidad}
                 </span>
             </p>
@@ -438,7 +438,7 @@ function FilaLectura({
                         </span>
                     </span>
                 ) : (
-                    <span className="text-slate-400">—</span>
+                    <span className="text-slate-500">—</span>
                 )}
             </p>
 
@@ -452,7 +452,7 @@ function FilaLectura({
                         {referencia.unidad}
                     </span>
                 ) : (
-                    <span className="text-slate-400">—</span>
+                    <span className="text-slate-500">—</span>
                 )}
             </p>
 

@@ -187,7 +187,7 @@ export default function Index({
                                                                         .publicacion
                                                                         .id,
                                                                 )}
-                                                                className="font-medium text-marca-azul hover:underline"
+                                                                className="font-medium text-marca-azul-profundo hover:underline"
                                                             >
                                                                 {
                                                                     denuncia
@@ -225,7 +225,7 @@ export default function Index({
                                                             </Link>
                                                         </>
                                                     ) : (
-                                                        <span className="text-slate-400">
+                                                        <span className="text-slate-500">
                                                             Publicación
                                                             eliminada
                                                         </span>

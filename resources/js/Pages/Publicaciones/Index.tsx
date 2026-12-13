@@ -234,7 +234,7 @@ function SinResultados({
                         onClick={() =>
                             irAlListado({ q: null, categoria_id: null })
                         }
-                        className="text-sm font-semibold text-marca-azul hover:underline"
+                        className="text-sm font-semibold text-marca-azul-profundo hover:underline"
                     >
                         Ver todas las publicaciones
                     </button>
@@ -247,7 +247,7 @@ function SinResultados({
                     {esProductor && (
                         <Link
                             href={route('publicaciones.create')}
-                            className="text-sm font-semibold text-marca-azul hover:underline"
+                            className="text-sm font-semibold text-marca-azul-profundo hover:underline"
                         >
                             Creá la primera
                         </Link>

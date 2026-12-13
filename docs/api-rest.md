@@ -657,7 +657,7 @@ Lista todas las reseñas de la publicación de más reciente a más antigua, cal
 #### `POST /api/publicaciones/{publicacion}/resenas` (`auth:sanctum`, `verified`, `throttle:envios`)
 Crea una reseña (`StoreResenaRequest`) y notifica al productor (alerta in-app, email y push FCM).
 - **Reglas de autorización y negocio:**
-  - Solo usuarios con rol `comprador` o `admin` (`ResenaPolicy`, `403` si es `productor`).
+  - Cualquier usuario autenticado con correo verificado (`comprador`, `productor` o `admin`) puede reseñar publicaciones ajenas (`ResenaPolicy::create`).
   - No se puede reseñar una publicación propia (`422` en `errors.publicacion`).
   - Solo se permite una reseña por usuario y publicación (`422` en `errors.publicacion`).
 - **Body:**

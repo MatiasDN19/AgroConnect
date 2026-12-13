@@ -14,7 +14,9 @@ enum DestinoInicial {
 
 /// Decide, al abrir la app, si hay una sesión que siga sirviendo (KAN-352).
 class SesionService {
-  SesionService({ApiClient? api}) : _api = api ?? ApiClient();
+  // La bienvenida ya decide a dónde ir: no hace falta el aviso general.
+  SesionService({ApiClient? api})
+    : _api = api ?? ApiClient(avisaSesionPerdida: false);
 
   final ApiClient _api;
 

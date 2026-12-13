@@ -1,8 +1,9 @@
 /// Errores de la API convertidos a algo que las pantallas puedan mostrar.
 ///
 /// Es `sealed`: Dart conoce todos los tipos posibles, así que un `switch`
-/// sobre una ApiException avisa si falta contemplar alguno. El manejo completo
-/// en las pantallas (reintentar, volver al login, etc.) es KAN-329.
+/// sobre una ApiException avisa si falta contemplar alguno. Las que cierran la
+/// sesión (SesionVencida, CuentaInhabilitada) llevan al login desde cualquier
+/// pantalla: ver ApiClient.alPerderSesion.
 sealed class ApiException implements Exception {
   const ApiException(this.mensaje);
 

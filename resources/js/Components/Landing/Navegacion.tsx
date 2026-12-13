@@ -1,4 +1,5 @@
 import ApplicationLogo from '@/Components/ApplicationLogo';
+import SaltarAlContenido from '@/Components/SaltarAlContenido';
 import { User } from '@/types';
 import { Link } from '@inertiajs/react';
 
@@ -31,6 +32,7 @@ export function LogoConNombre({ claro = false }: { claro?: boolean }) {
 export default function Navegacion({ usuario }: { usuario: User | null }) {
     return (
         <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+            <SaltarAlContenido />
             <Link href="/" aria-label="AgroConnect, inicio">
                 <LogoConNombre />
             </Link>
@@ -52,7 +54,7 @@ export default function Navegacion({ usuario }: { usuario: User | null }) {
 
             <Link
                 href={usuario ? route('publicaciones.index') : route('login')}
-                className="rounded-xl bg-marca-azul px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-marca-azul-profundo focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul focus-visible:ring-offset-2"
+                className="rounded-xl bg-marca-azul-profundo px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-marca-azul focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul focus-visible:ring-offset-2"
             >
                 {usuario ? 'Ir al marketplace' : 'Ingresar'}
             </Link>
