@@ -160,12 +160,14 @@ export default function Guest({ children }: PropsWithChildren) {
                         >
                             <Escena
                                 foto={fotoIngresar}
+                                encuadre="object-[50%_28%] lg:object-[86%_50%]"
                                 visible={modoVisual !== 'registro'}
                                 titulo={textoIngreso.titulo}
                                 bajada={textoIngreso.bajada}
                             />
                             <Escena
                                 foto={fotoRegistrarme}
+                                encuadre="object-[50%_10%] lg:object-[74%_50%]"
                                 visible={modoVisual === 'registro'}
                                 titulo={TEXTO_REGISTRO.titulo}
                                 bajada={TEXTO_REGISTRO.bajada}
@@ -249,11 +251,15 @@ function precargaPestana(activa: boolean) {
 // Una escena de la tira: foto, degradé para que se lea el texto, título y bajada.
 function Escena({
     foto,
+    encuadre,
     titulo,
     bajada,
     visible,
 }: {
     foto: string;
+    // Qué parte de la foto se ve: en celular es un banner apaisado y en
+    // escritorio una columna angosta, así que cambia en cada uno.
+    encuadre: string;
     titulo: string;
     bajada: string;
     visible: boolean;
@@ -266,7 +272,7 @@ function Escena({
                 src={foto}
                 alt=""
                 {...prioridadFoto(visible ? 'high' : 'low')}
-                className="absolute inset-0 h-full w-full object-cover"
+                className={`absolute inset-0 h-full w-full object-cover ${encuadre}`}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-marca-tinta/90 via-marca-tinta/35 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 space-y-1 p-5 text-center text-white sm:p-8 lg:pb-14">
