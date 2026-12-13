@@ -71,6 +71,8 @@ void main() {
       expect(find.text('Productor'), findsOneWidget);
       expect(find.text('JB'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Cerrar sesión'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Cerrar sesión'));
       expect(cerro, isTrue);
     });
@@ -89,6 +91,8 @@ void main() {
           ),
         ),
       );
+      await tester.ensureVisible(find.text('Eliminar mi cuenta'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Eliminar mi cuenta'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(

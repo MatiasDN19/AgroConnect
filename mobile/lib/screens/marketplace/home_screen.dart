@@ -10,6 +10,7 @@ import '../../services/alertas_service.dart';
 import '../../services/api_exception.dart';
 import '../../services/auth_service.dart';
 import '../../services/publicaciones_service.dart';
+import '../../services/solicitudes_compra_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/categorias.dart';
 import '../../utils/formato.dart';
@@ -19,6 +20,7 @@ import '../../widgets/categoria_chip.dart';
 import '../../widgets/publicacion_card.dart';
 import '../alertas/alertas_screen.dart';
 import '../auth/login_screen.dart';
+import '../auth/verificar_email_screen.dart';
 import '../favoritos/favoritos_screen.dart';
 import '../perfil/perfil_screen.dart';
 import '../publicaciones/publicacion_detail_screen.dart';
@@ -39,6 +41,7 @@ class HomeScreen extends StatefulWidget {
     this.auth,
     this.servicio,
     this.alertas,
+    this.solicitudes,
   });
 
   /// Si viene del login ya se conoce; con una sesión guardada se pide a la API.
@@ -46,6 +49,7 @@ class HomeScreen extends StatefulWidget {
   final AuthService? auth;
   final PublicacionesService? servicio;
   final AlertasService? alertas;
+  final SolicitudesCompraService? solicitudes;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -55,8 +59,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late final AuthService _auth = widget.auth ?? AuthService();
   late final AlertasService _alertas = widget.alertas ?? AlertasService();
 
+  late final SolicitudesCompraService _solicitudes =
+      widget.solicitudes ?? SolicitudesCompraService();
+
   /// El número del globito de la campanita (KAN-138).
   int _noLeidas = 0;
+
+  /// Solicitudes por responder, para el globito del menú (KAN-334).
+  int _pendientes = 0;
   late final PublicacionesService _servicio =
       widget.servicio ?? PublicacionesService();
   final _busqueda = TextEditingController();
@@ -74,6 +84,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<DemandaPlanNutrir> _demanda = [];
   int? _categoriaId;
   String _textoBuscado = '';
+
+  /// Si el catálogo va por cercanía (KAN-175) en vez de por fecha.
+  bool _porCercania = false;
+  ({double lat, double lng})? get _cerca =>
+      _porCercania ? _usuario?.ubicacion : null;
 
   // El catálogo, de a páginas (KAN-309).
   List<Publicacion> _publicaciones = [];
@@ -104,17 +119,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  /// Al volver a la app (estaba en segundo plano), el globito se pone al
-  /// día: mientras tanto pudo llegar una notificación.
+  /// Al volver a la app (estaba en segundo plano), los globitos se ponen al
+  /// día: mientras tanto pudo llegar una notificación o una solicitud.
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
-    if (estado == AppLifecycleState.resumed) _actualizarNoLeidas();
+    if (estado == AppLifecycleState.resumed) _actualizarContadores();
   }
 
-  /// Cuenta las notificaciones sin leer. Se pide al abrir el inicio, al
+  /// Los números de la barra: notificaciones sin leer y, para el productor,
+  /// solicitudes por responder. Se piden al abrir el inicio, al
   /// tirar para actualizar, al volver de otra pantalla y al volver a la app
   /// (no cada tantos segundos como la web: en el celular gasta batería y
-  /// datos). Si falla, el globito queda como estaba: no es para avisar.
+  /// datos). Si fallan, quedan como estaban: no es para avisar.
+  void _actualizarContadores() {
+    _actualizarNoLeidas();
+    if (_usuario?.esProductor ?? false) _actualizarPendientes();
+  }
+
+  Future<void> _actualizarPendientes() async {
+    try {
+      final cantidad = await _solicitudes.cantidadPendientes();
+      if (mounted) setState(() => _pendientes = cantidad);
+    } on ApiException {
+      // Igual que las notificaciones.
+    }
+  }
+
   Future<void> _actualizarNoLeidas() async {
     try {
       final cantidad = await _alertas.cantidadNoLeidas();
@@ -124,13 +154,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  void _abrirAlertas() => _irA(AlertasScreen(servicio: _alertas, auth: _auth));
+  void _abrirAlertas() =>
+      _irA(AlertasScreen(servicio: _alertas, usuario: _usuario, auth: _auth));
 
-  /// Abre [pantalla] y, al volver, actualiza el globito de la campanita.
+  /// Abre [pantalla] y, al volver, actualiza los globitos.
   Future<void> _irA(Widget pantalla) async {
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => pantalla));
-    if (mounted) _actualizarNoLeidas();
+    if (mounted) _actualizarContadores();
   }
 
   /// Todo el inicio (al abrir y al tirar para actualizar). Si falla algo
@@ -138,7 +169,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// el catálogo, se avisa.
   Future<void> _cargarTodo() async {
     final pedido = ++_pedido;
-    _actualizarNoLeidas();
+    _actualizarContadores();
     setState(() {
       _cargando = _publicaciones.isEmpty;
       _error = null;
@@ -147,7 +178,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       final usuario = _usuario ?? await _auth.usuarioActual();
       final resultados = await Future.wait<Object>([
-        _servicio.listar(categoriaId: _categoriaId, busqueda: _textoBuscado),
+        _servicio.listar(
+          categoriaId: _categoriaId,
+          busqueda: _textoBuscado,
+          cerca: _cerca,
+        ),
         _servicio.sugeridas().catchError((Object _) => <Publicacion>[]),
         if (usuario.esProductor)
           _servicio.demandaPlanNutrir().catchError(
@@ -155,6 +190,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
       ]);
       if (!mounted) return;
+      // Recién ahora se sabe si es productor (con la sesión guardada).
+      if (_usuario == null && usuario.esProductor) _actualizarPendientes();
       setState(() {
         _usuario = usuario;
         _sugeridas = resultados[1] as List<Publicacion>;
@@ -186,6 +223,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final pagina = await _servicio.listar(
         categoriaId: _categoriaId,
         busqueda: _textoBuscado,
+        cerca: _cerca,
       );
       if (mounted && pedido == _pedido) {
         setState(() => _aplicar(pagina, reemplazar: true));
@@ -217,6 +255,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         pagina: _pagina + 1,
         categoriaId: _categoriaId,
         busqueda: _textoBuscado,
+        cerca: _cerca,
       );
       if (mounted && pedido == _pedido) {
         setState(() => _aplicar(pagina, reemplazar: false));
@@ -274,6 +313,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _recargarCatalogo();
   }
 
+  void _ordenar({required bool porCercania}) {
+    if (porCercania == _porCercania) return;
+    _porCercania = porCercania;
+    _recargarCatalogo();
+  }
+
   void _abrir(Publicacion publicacion) {
     _irA(
       PublicacionDetailScreen(
@@ -305,8 +350,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       PerfilScreen(
         usuario: usuario,
         auth: _auth,
+        alCambiar: (nuevo) => setState(() => _usuario = nuevo),
         alCerrarSesion: _cerrarSesion,
         alEliminarCuenta: _cuentaEliminada,
+      ),
+    );
+  }
+
+  void _verificarEmail() {
+    final usuario = _usuario;
+    if (usuario == null) return;
+    _irA(
+      VerificarEmailScreen(
+        usuario: usuario,
+        auth: _auth,
+        alSeguir: (context, nuevo) {
+          setState(() => _usuario = nuevo);
+          Navigator.of(context).pop();
+        },
       ),
     );
   }
@@ -358,10 +419,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   alAbrirSolicitudes: _abrirSolicitudes,
                   alAbrirMisSolicitudes: _abrirMisSolicitudes,
                   noLeidas: _noLeidas,
+                  pendientes: _pendientes,
                   alAbrirAlertas: _abrirAlertas,
                   alCerrarSesion: _cerrarSesion,
                 ),
               ),
+              if (usuario != null && !usuario.emailVerificado)
+                SliverToBoxAdapter(
+                  child: _AvisoEmail(alTocar: _verificarEmail),
+                ),
               if (usuario != null)
                 SliverToBoxAdapter(child: _BannerBienvenida(usuario: usuario)),
               SliverToBoxAdapter(
@@ -389,6 +455,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       : _total,
                 ),
               ),
+              // Solo con la ubicación cargada en el perfil.
+              if (usuario?.ubicacion != null)
+                SliverToBoxAdapter(
+                  child: _Orden(
+                    porCercania: _porCercania,
+                    alElegir: (cerca) => _ordenar(porCercania: cerca),
+                  ),
+                ),
               ..._catalogo(buscando),
               SliverToBoxAdapter(
                 child: SizedBox(
@@ -519,6 +593,7 @@ class _BarraSuperior extends StatelessWidget {
     required this.alAbrirSolicitudes,
     required this.alAbrirMisSolicitudes,
     required this.noLeidas,
+    required this.pendientes,
     required this.alAbrirAlertas,
     required this.alCerrarSesion,
   });
@@ -529,6 +604,7 @@ class _BarraSuperior extends StatelessWidget {
   final VoidCallback alAbrirSolicitudes;
   final VoidCallback alAbrirMisSolicitudes;
   final int noLeidas;
+  final int pendientes;
   final VoidCallback alAbrirAlertas;
   final VoidCallback alCerrarSesion;
 
@@ -603,11 +679,23 @@ class _BarraSuperior extends StatelessWidget {
                 if (u.esProductor)
                   PopupMenuItem<void>(
                     onTap: alAbrirSolicitudes,
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(LucideIcons.inbox, size: 20),
-                        SizedBox(width: 10),
-                        Flexible(child: Text('Solicitudes')),
+                        const Icon(LucideIcons.inbox, size: 20),
+                        const SizedBox(width: 10),
+                        const Flexible(child: Text('Solicitudes')),
+                        if (pendientes > 0) ...[
+                          const SizedBox(width: 8),
+                          // Ámbar, como en la web (KAN-276).
+                          Badge(
+                            backgroundColor: AppColors.ambar,
+                            textColor: const Color(0xFF451A03), // amber-950
+                            label: Text(
+                              pendientes > 9 ? '9+' : '$pendientes',
+                              semanticsLabel: '$pendientes por responder',
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -653,7 +741,7 @@ class _BarraSuperior extends StatelessWidget {
                 child: u == null
                     ? const Icon(LucideIcons.user, color: Colors.white)
                     : Text(
-                        _iniciales(u.nombre),
+                        iniciales(u.nombre),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 13,
@@ -666,12 +754,6 @@ class _BarraSuperior extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  static String _iniciales(String nombre) {
-    final partes = nombre.trim().split(RegExp(r'\s+'));
-    final letras = partes.take(2).map((p) => p.isEmpty ? '' : p[0]).join();
-    return letras.toUpperCase();
   }
 }
 
@@ -950,6 +1032,81 @@ class _TituloCatalogo extends StatelessWidget {
       bajada: n == null
           ? null
           : (n == 1 ? '1 publicación' : '$n publicaciones'),
+    );
+  }
+}
+
+/// "Más recientes" o "Más cercanas" (KAN-175), como en la web.
+class _Orden extends StatelessWidget {
+  const _Orden({required this.porCercania, required this.alElegir});
+
+  final bool porCercania;
+  final ValueChanged<bool> alElegir;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Wrap(
+        spacing: 8,
+        children: [
+          for (final (cerca, texto) in const [
+            (false, 'Más recientes'),
+            (true, 'Más cercanas'),
+          ])
+            ChoiceChip(
+              label: Text(texto),
+              selected: porCercania == cerca,
+              onSelected: (_) => alElegir(cerca),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Mientras no verifique el email (KAN-330): un aviso suave que lleva a la
+/// pantalla para hacerlo.
+class _AvisoEmail extends StatelessWidget {
+  const _AvisoEmail({required this.alTocar});
+
+  final VoidCallback alTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Material(
+        color: const Color(0xFFFFFBEB), // amber-50
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: Color(0xFFFDE68A)), // amber-200
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: alTocar,
+          child: const Padding(
+            padding: EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Icon(
+                  LucideIcons.mailWarning,
+                  size: 20,
+                  color: Color(0xFFD97706), // amber-600
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Verificá tu email para publicar y solicitar compras.',
+                    style: TextStyle(color: Color(0xFF451A03)), // amber-950
+                  ),
+                ),
+                Icon(LucideIcons.chevronRight, size: 18),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -16,12 +16,25 @@ import 'token_storage.dart';
 ///   no redirecciones) y el token de Sanctum si hay sesión;
 /// - los errores se convierten en [ApiException] con un mensaje claro.
 class ApiClient {
-  ApiClient({http.Client? cliente, TokenStorage? tokens, String? baseUrl})
-    : _http = cliente ?? http.Client(),
-      _tokens = tokens ?? TokenStorage(),
-      _baseUrl = baseUrl ?? Env.apiUrl;
+  ApiClient({
+    http.Client? cliente,
+    TokenStorage? tokens,
+    String? baseUrl,
+    this.avisaSesionPerdida = true,
+  }) : _http = cliente ?? http.Client(),
+       _tokens = tokens ?? TokenStorage(),
+       _baseUrl = baseUrl ?? Env.apiUrl;
 
   static const _espera = Duration(seconds: 15);
+
+  /// Qué hacer cuando el servidor dice que la sesión ya no sirve: venció, o
+  /// inhabilitaron la cuenta (KAN-329). Se define una vez, en main.dart, y
+  /// vale para toda la app: ninguna pantalla se queda mostrando un error sin
+  /// salida. Además se tira la excepción de siempre.
+  static void Function(String mensaje)? alPerderSesion;
+
+  /// En false, quien lo usa decide qué hacer (ej. al abrir la app).
+  final bool avisaSesionPerdida;
 
   final http.Client _http;
   final TokenStorage _tokens;
@@ -91,6 +104,17 @@ class ApiClient {
     }
   }
 
+  /// El token ya no sirve: se borra para no seguir mandándolo.
+  Future<ApiException> _perderSesion(ApiException motivo) async {
+    // Sin token, o no había sesión o ya se avisó (varios pedidos a la vez).
+    final habiaSesion = await _tokens.leer() != null;
+    await _tokens.borrar();
+    if (habiaSesion && avisaSesionPerdida) {
+      alPerderSesion?.call(motivo.mensaje);
+    }
+    return motivo;
+  }
+
   Future<ApiException> _error(int estado, dynamic cuerpo) async {
     final datos = cuerpo is Map<String, dynamic> ? cuerpo : const {};
     final mensaje = datos['message'] is String
@@ -99,11 +123,11 @@ class ApiClient {
 
     switch (estado) {
       case 401:
-        // El token ya no sirve: se borra para no seguir mandándolo.
-        await _tokens.borrar();
-        return const SesionVencida();
+        return _perderSesion(const SesionVencida());
       case 403 when datos['code'] == 'cuenta_inhabilitada':
-        return CuentaInhabilitada(mensaje ?? 'Tu cuenta fue inhabilitada.');
+        return _perderSesion(
+          CuentaInhabilitada(mensaje ?? 'Tu cuenta fue inhabilitada.'),
+        );
       case 403:
         return SinPermiso(mensaje ?? 'No tenés permiso para hacer esto.');
       case 409 when datos['code'] == 'email_no_verificado':

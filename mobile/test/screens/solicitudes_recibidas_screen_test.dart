@@ -165,6 +165,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Rechazaste la solicitud.'), findsOneWidget);
+    await tester.ensureVisible(find.text('Rechazadas'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Rechazadas'));
     await tester.pumpAndSettle();
     expect(find.text('Tomate perita 1'), findsOneWidget);
@@ -213,5 +215,23 @@ void main() {
     await tester.tap(find.text('Aceptadas'));
     await tester.pumpAndSettle();
     expect(find.text('Todavía no aceptaste solicitudes.'), findsOneWidget);
+  });
+
+  testWidgets('las que canceló el comprador tienen su pestaña', (tester) async {
+    comoCelular(tester);
+    final s = _servidor({1: 'cancelada'});
+    await tester.pumpWidget(_pantalla(s.servicio));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Canceladas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Canceladas'));
+    await tester.pumpAndSettle();
+    expect(s.pedidos.last.url.queryParameters['estado'], 'cancelada');
+    expect(
+      find.text('El comprador la canceló el 2 de diciembre de 2026.'),
+      findsOneWidget,
+    );
+    expect(find.text('Aceptar'), findsNothing);
   });
 }

@@ -64,10 +64,14 @@ const _meses = [
 String formatearFecha(DateTime fecha) =>
     '${fecha.day} de ${_meses[fecha.month - 1]} de ${fecha.year}';
 
+/// "noviembre de 2026", para "En AgroConnect desde …".
+String formatearMes(DateTime fecha) =>
+    '${_meses[fecha.month - 1]} de ${fecha.year}';
+
 /// Hace cuánto pasó, como `haceCuanto` de la web (resources/js/utils/
 /// fecha.ts, con Intl.RelativeTimeFormat 'es-AR'): "recién", "hace 5
-/// minutos", "hace 1 hora", "hace 3 días", "hace 2 semanas", "hace 1 mes",
-/// "hace 1 año".
+/// minutos", "hace 1 hora", "ayer", "hace 3 días", "hace 2 semanas", "el mes
+/// pasado".
 String haceCuanto(DateTime fecha, [DateTime? ahora]) {
   var valor = (ahora ?? DateTime.now()).difference(fecha).inSeconds.toDouble();
   if (valor < 45) return 'recién';
@@ -87,8 +91,14 @@ String haceCuanto(DateTime fecha, [DateTime? ahora]) {
   return _hace(valor.round(), 'año', 'años');
 }
 
-String _hace(int n, String uno, String varios) =>
-    'hace $n ${n == 1 ? uno : varios}';
+String _hace(int n, String uno, String varios) => switch ((n, uno)) {
+  (1, 'día') => 'ayer',
+  (2, 'día') => 'anteayer',
+  (1, 'semana') => 'la semana pasada',
+  (1, 'mes') => 'el mes pasado',
+  (1, 'año') => 'el año pasado',
+  _ => 'hace $n ${n == 1 ? uno : varios}',
+};
 
 /// 4.0 -> "4,0".
 String formatearPuntuacion(double puntuacion) =>

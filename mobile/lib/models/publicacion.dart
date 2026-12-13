@@ -22,6 +22,7 @@ class Publicacion {
     this.distanciaKm,
     this.esFavorito,
     this.miSolicitud,
+    this.yaDenunciada = false,
   });
 
   static const estadoActiva = 'activa';
@@ -51,7 +52,8 @@ class Publicacion {
       puntuacionPromedio: _numero(json['puntuacion_promedio']),
       // El listado no trae las reseñas (solo el promedio); el detalle sí.
       cantidadResenas: resenas is List ? resenas.length : null,
-      distanciaKm: _numero(json['distancia']),
+      // El listado la manda como `distancia` y el detalle como `distancia_km`.
+      distanciaKm: _numero(json['distancia'] ?? json['distancia_km']),
       esFavorito: switch (json['es_favorito']) {
         final bool b => b,
         _ => null,
@@ -59,6 +61,7 @@ class Publicacion {
       miSolicitud: miSolicitud is Map<String, dynamic>
           ? SolicitudCompra.fromJson(miSolicitud)
           : null,
+      yaDenunciada: json['mi_denuncia'] is Map<String, dynamic>,
     );
   }
 
@@ -82,12 +85,18 @@ class Publicacion {
   /// "Mis favoritos"; el listado no, y ahí queda null (no se sabe).
   final bool? esFavorito;
 
-  /// La última solicitud de compra de quien mira (KAN-120). La manda el
-  /// detalle cuando esté KAN-355; mientras tanto, null.
+  /// La última solicitud de compra de quien mira (KAN-120). Solo en el
+  /// detalle.
   final SolicitudCompra? miSolicitud;
+
+  /// Si quien mira ya la denunció (KAN-133). Solo en el detalle.
+  final bool yaDenunciada;
 
   String? get portadaUrl => fotos.firstOrNull;
   bool get estaActiva => estado == estadoActiva;
+
+  /// Al quedarse sin stock, el backend la pausa sola (KAN-180).
+  bool get pausadaSinStock => estado == 'pausada' && stock <= 0;
 }
 
 /// El productor dentro de una publicación (solo lo público).
@@ -97,6 +106,7 @@ class Productor {
     required this.nombre,
     required this.esSocio,
     this.telefono,
+    this.localidad,
   });
 
   // La API también manda el email y la ubicación exacta del productor (eso
@@ -105,17 +115,24 @@ class Productor {
     id: json['id'] as int,
     nombre: json['name'] as String,
     esSocio: json['socio_validado'] == true,
-    telefono: switch (json['telefono']) {
-      final String t when t.trim().isNotEmpty => t.trim(),
-      _ => null,
-    },
+    telefono: _texto(json['telefono']),
+    localidad: _texto(json['localidad']),
   );
 
   final int id;
   final String nombre;
   final bool esSocio;
   final String? telefono;
+
+  /// Lo único de su ubicación que ven los demás.
+  final String? localidad;
 }
+
+/// Un texto sin espacios de más, o null si está vacío.
+String? _texto(Object? valor) => switch (valor) {
+  final String t when t.trim().isNotEmpty => t.trim(),
+  _ => null,
+};
 
 /// Lo que pide el Plan Nutrir este mes (`GET /api/plan-nutrir/demanda`).
 class DemandaPlanNutrir {

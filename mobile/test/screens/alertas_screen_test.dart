@@ -1,3 +1,7 @@
+import 'package:agroconnect/screens/publicaciones/publicacion_detail_screen.dart';
+import 'package:agroconnect/screens/solicitudes/mis_solicitudes_screen.dart';
+import 'package:agroconnect/screens/solicitudes/solicitudes_recibidas_screen.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:agroconnect/screens/alertas/alertas_screen.dart';
 import 'package:agroconnect/services/alertas_service.dart';
 import 'package:agroconnect/services/api_client.dart';
@@ -116,7 +120,7 @@ void main() {
   testWidgets('tocar una no leída la marca como leída', (tester) async {
     comoCelular(tester);
     final s = _servidor([
-      _alerta(2, 'Ana te pidió 3 kg de tomate.'),
+      _alerta(2, 'Ana te pidió 3 kg de tomate.', tipo: 'otra_cosa'),
       _alerta(1, 'Te dejaron una reseña.', tipo: 'nueva_resena'),
     ]);
     await tester.pumpWidget(_pantalla(s.servicio));
@@ -142,7 +146,7 @@ void main() {
   ) async {
     comoCelular(tester);
     final s = _servidor([
-      _alerta(1, 'Ana te pidió 3 kg de tomate.'),
+      _alerta(1, 'Ana te pidió 3 kg de tomate.', tipo: 'otra_cosa'),
     ], marcarFalla: true);
     await tester.pumpWidget(_pantalla(s.servicio));
     await tester.pumpAndSettle();
@@ -215,5 +219,49 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No tenés notificaciones.'), findsOneWidget);
+  });
+
+  group('a dónde lleva cada una (KAN-345)', () {
+    // Las pantallas que se abren leen el token guardado del celular.
+    setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+    Future<void> tocar(
+      WidgetTester tester,
+      String tipo, {
+      int? publicacionId,
+    }) async {
+      comoCelular(tester);
+      final s = _servidor([
+        {
+          ..._alerta(1, 'Pasó algo.', tipo: tipo),
+          'publicacion_id': publicacionId,
+        },
+      ]);
+      await tester.pumpWidget(_pantalla(s.servicio));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pasó algo.'));
+      await tester.pumpAndSettle();
+      expect(s.pedidos.last.url.path, endsWith('/alertas/1/leida'));
+    }
+
+    for (final (tipo, pantalla) in [
+      ('nueva_solicitud_compra', SolicitudesRecibidasScreen),
+      ('solicitud_compra_cancelada', SolicitudesRecibidasScreen),
+      ('solicitud_compra_aceptada', MisSolicitudesScreen),
+      ('solicitud_compra_rechazada', MisSolicitudesScreen),
+      ('nueva_resena', PublicacionDetailScreen),
+      ('denuncia_resuelta', PublicacionDetailScreen),
+    ]) {
+      testWidgets('$tipo abre $pantalla', (tester) async {
+        await tocar(tester, tipo, publicacionId: 5);
+        expect(find.byType(pantalla), findsOneWidget);
+      });
+    }
+
+    testWidgets('sin publicación, solo se marca', (tester) async {
+      await tocar(tester, 'nueva_resena');
+      expect(find.byType(AlertasScreen), findsOneWidget);
+      expect(find.text('Estás al día.'), findsOneWidget);
+    });
   });
 }
