@@ -79,7 +79,7 @@ export default function ItemAlerta({
                 >
                     {alerta.mensaje}
                 </span>
-                <span className="mt-0.5 block text-xs text-slate-400">
+                <span className="mt-0.5 block text-xs text-slate-600">
                     {haceCuanto(alerta.created_at)}
                 </span>
             </span>

@@ -174,7 +174,7 @@ export default function Enviadas({
                                                     >
                                                         {badge.etiqueta}
                                                     </span>
-                                                    <span className="flex items-center gap-1 text-xs text-slate-400">
+                                                    <span className="flex items-center gap-1 text-xs text-slate-500">
                                                         <Clock className="h-3 w-3" />
                                                         {formatoFecha.format(
                                                             new Date(

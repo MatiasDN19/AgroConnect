@@ -50,7 +50,7 @@ export default function Paginacion({
                 {paginas.map((link, i) =>
                     link.url === null ? (
                         // Los "..." no tienen url.
-                        <li key={`puntos-${i}`} className="px-2 text-slate-400">
+                        <li key={`puntos-${i}`} className="px-2 text-slate-600">
                             …
                         </li>
                     ) : (
@@ -101,7 +101,7 @@ function Boton({
             aria-current={activo ? 'page' : undefined}
             className={`flex h-10 min-w-[2.5rem] items-center justify-center rounded-xl px-3 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul disabled:cursor-default ${
                 activo
-                    ? 'bg-marca-azul text-white shadow-sm'
+                    ? 'bg-marca-azul-profundo text-white shadow-sm'
                     : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-sky-50 disabled:opacity-40 disabled:hover:bg-white'
             }`}
         >

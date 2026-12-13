@@ -20,10 +20,10 @@ export default function PieApp() {
         : null;
 
     const claseLink =
-        'text-white/70 transition-colors hover:text-white focus:outline-none focus-visible:text-marca-ambar';
+        'text-white/80 transition-colors hover:text-white focus:outline-none focus-visible:text-marca-ambar';
 
     return (
-        <footer className="mt-16 bg-marca-azul-profundo text-white">
+        <footer className="mt-16 bg-marca-azul-noche text-white">
             <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.4fr,1fr,1.2fr] lg:px-8">
                 <div className="space-y-3">
                     <Link
@@ -36,7 +36,7 @@ export default function PieApp() {
                             <span className="text-marca-ambar">Connect</span>
                         </span>
                     </Link>
-                    <p className="max-w-xs text-sm text-white/70">
+                    <p className="max-w-xs text-sm text-white/80">
                         El marketplace del Consorcio Productivo de Laguna
                         Naineck.
                     </p>
@@ -95,7 +95,7 @@ export default function PieApp() {
                 </nav>
 
                 <address className="space-y-2.5 text-sm not-italic">
-                    <p className="flex gap-2 text-white/70">
+                    <p className="flex gap-2 text-white/80">
                         <MapPin
                             className="h-4 w-4 shrink-0 translate-y-0.5 text-marca-ambar"
                             aria-hidden="true"
@@ -156,7 +156,7 @@ export default function PieApp() {
             </div>
 
             <div className="border-t border-white/10">
-                <p className="mx-auto max-w-7xl px-4 py-4 text-xs text-white/50 sm:px-6 lg:px-8">
+                <p className="mx-auto max-w-7xl px-4 py-4 text-xs text-white/70 sm:px-6 lg:px-8">
                     © {new Date().getFullYear()} AgroConnect · Trabajo Final
                     Integrador, Programación (UTN)
                 </p>

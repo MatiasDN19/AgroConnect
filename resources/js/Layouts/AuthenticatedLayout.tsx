@@ -9,6 +9,9 @@ import GlobitoPendientes from '@/Components/GlobitoPendientes';
 import NavLink from '@/Components/NavLink';
 import PieApp from '@/Components/PieApp';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink';
+import SaltarAlContenido, {
+    DESTINO_CONTENIDO,
+} from '@/Components/SaltarAlContenido';
 import { User } from '@/types';
 import { rutaInicioAdmin } from '@/utils/panelAdmin';
 import { Link, usePage } from '@inertiajs/react';
@@ -70,6 +73,7 @@ export default function Authenticated({
         // overflow-x-clip: nada decorativo puede generar scroll horizontal
         // (clip, a diferencia de hidden, no rompe el navbar "sticky").
         <div className="flex min-h-screen flex-col overflow-x-clip bg-marca-fondo">
+            <SaltarAlContenido />
             <nav
                 className={`sticky top-0 z-40 border-b bg-white/80 backdrop-blur-md transition-[box-shadow,border-color] duration-200 ${
                     conSombra
@@ -443,7 +447,12 @@ export default function Authenticated({
                 </header>
             )}
 
-            <main className="flex-1">{children}</main>
+            <main
+                {...DESTINO_CONTENIDO}
+                className="flex-1 scroll-mt-16 focus:outline-none"
+            >
+                {children}
+            </main>
 
             <PieApp />
         </div>

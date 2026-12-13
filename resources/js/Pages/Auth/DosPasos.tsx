@@ -87,7 +87,7 @@ export default function DosPasos({
                 </strong>
                 . Vence en 10 minutos.
             </p>
-            <p className="mt-2 text-xs text-slate-400">
+            <p className="mt-2 text-xs text-slate-500">
                 Si no lo ves, fijate en la carpeta de spam o promociones.
             </p>
 

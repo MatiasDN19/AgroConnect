@@ -1,4 +1,8 @@
 import ApplicationLogo from '@/Components/ApplicationLogo';
+import SaltarAlContenido, {
+    DESTINO_CONTENIDO,
+} from '@/Components/SaltarAlContenido';
+import { prioridadFoto } from '@/utils/imagenes';
 import { Link, router, usePage } from '@inertiajs/react';
 import { House, LogIn, LucideIcon, UserPlus } from 'lucide-react';
 import { PropsWithChildren, useEffect, useRef, useState } from 'react';
@@ -95,6 +99,7 @@ export default function Guest({ children }: PropsWithChildren) {
     // Fondo con el mismo degradé azul del hero de la landing: menos blanco y más marca.
     return (
         <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-marca-azul-claro via-marca-azul to-marca-azul-profundo px-4 py-8 text-marca-tinta sm:py-14">
+            <SaltarAlContenido />
             <div className="w-full max-w-5xl">
                 {/* Altura FIJA en escritorio (alcanza para el registro, que es el más largo):
                     así la tarjeta de la foto mide siempre lo mismo y el deslizamiento no cambia de tamaño. */}
@@ -135,7 +140,7 @@ export default function Guest({ children }: PropsWithChildren) {
 
                         <Link
                             href={route('landing')}
-                            className="flex flex-col items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-400 transition hover:text-marca-azul focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
+                            className="flex flex-col items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 transition hover:text-marca-azul focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
                         >
                             <House className="h-5 w-5" aria-hidden="true" />
                             Inicio
@@ -143,10 +148,7 @@ export default function Guest({ children }: PropsWithChildren) {
                     </nav>
 
                     {/* Tarjeta con la foto: banner arriba en celular, columna alta en escritorio */}
-                    <div
-                        aria-hidden="true"
-                        className="relative m-3 h-44 overflow-hidden rounded-2xl shadow-lg sm:h-56 lg:m-0 lg:-my-10 lg:h-auto lg:rounded-[1.75rem] lg:shadow-2xl lg:shadow-marca-tinta/25"
-                    >
+                    <div className="relative m-3 h-44 overflow-hidden rounded-2xl shadow-lg sm:h-56 lg:m-0 lg:-my-10 lg:h-auto lg:rounded-[1.75rem] lg:shadow-2xl lg:shadow-marca-tinta/25">
                         <div
                             className="absolute inset-x-0 top-0 h-[200%] transition-transform duration-700 ease-[cubic-bezier(0.7,0,0.2,1)] motion-reduce:transition-none"
                             style={{
@@ -158,11 +160,13 @@ export default function Guest({ children }: PropsWithChildren) {
                         >
                             <Escena
                                 foto={fotoIngresar}
+                                visible={modoVisual !== 'registro'}
                                 titulo={textoIngreso.titulo}
                                 bajada={textoIngreso.bajada}
                             />
                             <Escena
                                 foto={fotoRegistrarme}
+                                visible={modoVisual === 'registro'}
                                 titulo={TEXTO_REGISTRO.titulo}
                                 bajada={TEXTO_REGISTRO.bajada}
                             />
@@ -174,7 +178,10 @@ export default function Guest({ children }: PropsWithChildren) {
                         justify-center: si el formulario es más alto que la
                         tarjeta, justify-center lo corta arriba sin poder
                         scrollear; my-auto lo deja arrancar arriba. */}
-                    <main className="px-5 pb-8 pt-4 sm:px-10 lg:flex lg:flex-col lg:overflow-y-auto lg:py-8 xl:px-14">
+                    <main
+                        {...DESTINO_CONTENIDO}
+                        className="px-5 pb-8 pt-4 focus:outline-none sm:px-10 lg:flex lg:flex-col lg:overflow-y-auto lg:py-8 xl:px-14"
+                    >
                         {/* En celular no hay barra lateral: el "volver" va arriba, chiquito */}
                         <Link
                             href={route('landing')}
@@ -244,16 +251,21 @@ function Escena({
     foto,
     titulo,
     bajada,
+    visible,
 }: {
     foto: string;
     titulo: string;
     bajada: string;
+    visible: boolean;
 }) {
+    // inert: la escena que no se ve no se lee ni recibe el foco con Tab (KAN-325).
+    // Como texto vacío porque React 18 no conoce el atributo.
     return (
-        <div className="relative h-1/2">
+        <div className="relative h-1/2" {...(visible ? {} : { inert: '' })}>
             <img
                 src={foto}
                 alt=""
+                {...prioridadFoto(visible ? 'high' : 'low')}
                 className="absolute inset-0 h-full w-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-marca-tinta/90 via-marca-tinta/35 to-transparent" />
@@ -307,8 +319,8 @@ function PestanaLateral({
             aria-current={activa ? 'page' : undefined}
             className={`relative flex flex-col items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul ${
                 activa
-                    ? 'text-marca-azul'
-                    : 'text-slate-400 hover:text-slate-600'
+                    ? 'text-marca-azul-profundo'
+                    : 'text-slate-500 hover:text-slate-700'
             }`}
         >
             {/* Barrita de la pestaña activa, pegada al borde de la tarjeta */}

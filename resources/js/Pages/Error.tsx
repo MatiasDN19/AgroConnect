@@ -107,7 +107,7 @@ export default function Error({ status }: Props) {
                             <Icono className="h-8 w-8" aria-hidden="true" />
                         </span>
 
-                        <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-slate-500">
                             Error {status}
                         </p>
                         <h1 className="mt-1 font-display text-2xl font-bold text-marca-tinta sm:text-3xl">

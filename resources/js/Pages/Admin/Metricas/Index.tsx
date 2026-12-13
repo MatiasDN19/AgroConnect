@@ -200,7 +200,7 @@ export default function Index({
 
                         <Link
                             href={route('admin.denuncias.index')}
-                            className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-marca-azul hover:underline"
+                            className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-marca-azul-profundo hover:underline"
                         >
                             Ver todas las denuncias
                             <ArrowRight

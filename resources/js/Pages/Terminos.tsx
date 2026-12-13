@@ -1,5 +1,6 @@
 import Navegacion from '@/Components/Landing/Navegacion';
 import Pie from '@/Components/Landing/Pie';
+import { DESTINO_CONTENIDO } from '@/Components/SaltarAlContenido';
 import { PageProps, User } from '@/types';
 import { Head, usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
@@ -21,7 +22,7 @@ const ESTILOS_TEXTO = [
     '[&_ol]:mt-3 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:ps-5',
     '[&_li_ul]:mt-2',
     '[&_strong]:font-semibold [&_strong]:text-marca-tinta',
-    '[&_a]:font-medium [&_a]:text-marca-azul [&_a]:underline-offset-2 hover:[&_a]:underline',
+    '[&_a]:font-medium [&_a]:text-marca-azul-profundo [&_a]:underline-offset-2 hover:[&_a]:underline',
     '[&_hr]:my-8 [&_hr]:border-slate-200',
     // El ancla de privacidad: que al saltar ahí no quede pegada arriba.
     '[&_#privacidad]:block [&_#privacidad]:scroll-mt-6',
@@ -44,7 +45,10 @@ export default function Terminos({ contenido }: { contenido: string }) {
 
             <Navegacion usuario={usuario} />
 
-            <main className="mx-auto max-w-3xl px-4 pb-20 pt-8 sm:px-6">
+            <main
+                {...DESTINO_CONTENIDO}
+                className="mx-auto max-w-3xl px-4 pb-20 pt-8 focus:outline-none sm:px-6"
+            >
                 <article
                     className={ESTILOS_TEXTO}
                     // El HTML sale de un archivo del repo, no de algo que

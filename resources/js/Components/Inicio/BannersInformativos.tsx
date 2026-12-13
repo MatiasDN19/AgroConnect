@@ -153,4 +153,4 @@ export default function BannersInformativos({ usuario }: { usuario: User }) {
 }
 
 const claseAccion =
-    'inline-flex items-center gap-1.5 text-sm font-semibold text-marca-azul hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul';
+    'inline-flex items-center gap-1.5 text-sm font-semibold text-marca-azul-profundo hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul';

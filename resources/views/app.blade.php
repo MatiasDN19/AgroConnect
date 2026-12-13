@@ -6,6 +6,9 @@
 
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
 
+        <!-- Lo que muestran los buscadores debajo del título (KAN-325) -->
+        <meta name="description" content="AgroConnect es el marketplace del Consorcio Productivo de Laguna Naineck, Formosa: comprale directo a los productores de la zona, sin intermediarios.">
+
         <!-- Fuentes de la marca: Manrope (texto), Bricolage Grotesque (títulos) y Caveat Brush (acento manuscrito) -->
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

@@ -194,7 +194,7 @@ export default function Index({
                             <button
                                 type="button"
                                 onClick={() => setFiltro('todas')}
-                                className="text-sm font-medium text-marca-azul underline-offset-2 hover:underline"
+                                className="text-sm font-medium text-marca-azul-profundo underline-offset-2 hover:underline"
                             >
                                 Ver todas
                             </button>
@@ -254,7 +254,7 @@ function Vacio({
             {!accion && (
                 <Link
                     href={route('publicaciones.index')}
-                    className="text-sm font-medium text-marca-azul underline-offset-2 hover:underline"
+                    className="text-sm font-medium text-marca-azul-profundo underline-offset-2 hover:underline"
                 >
                     Ir al marketplace →
                 </Link>

@@ -248,7 +248,7 @@ export default function Register() {
                         href={route('terminos')}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-medium text-marca-azul underline-offset-2 hover:underline"
+                        className="font-medium text-marca-azul-profundo underline-offset-2 hover:underline"
                     >
                         términos y condiciones
                     </a>{' '}
@@ -257,7 +257,7 @@ export default function Register() {
                         href={route('privacidad')}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-medium text-marca-azul underline-offset-2 hover:underline"
+                        className="font-medium text-marca-azul-profundo underline-offset-2 hover:underline"
                     >
                         política de privacidad
                     </a>
@@ -274,7 +274,7 @@ export default function Register() {
                 <Link
                     href={route('login')}
                     {...PRECARGA}
-                    className="font-semibold text-marca-azul hover:underline"
+                    className="font-semibold text-marca-azul-profundo hover:underline"
                 >
                     Ingresá
                 </Link>

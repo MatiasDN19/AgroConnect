@@ -64,7 +64,7 @@ export default function Index({
                         </p>
                         <Link
                             href={route('publicaciones.index')}
-                            className="mt-1 text-sm font-medium text-marca-azul underline-offset-2 hover:underline"
+                            className="mt-1 text-sm font-medium text-marca-azul-profundo underline-offset-2 hover:underline"
                         >
                             Ir al marketplace →
                         </Link>
