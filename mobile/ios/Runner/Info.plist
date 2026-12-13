@@ -24,6 +24,10 @@
 		<string>????</string>
 		<key>CFBundleVersion</key>
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
+		<key>NSCameraUsageDescription</key>
+		<string>Para sacarle fotos a los productos que publicás.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Para elegir las fotos de los productos que publicás.</string>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
 		<key>UIApplicationSceneManifest</key>

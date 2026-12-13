@@ -220,6 +220,7 @@ class _ListaSolicitudesState extends State<_ListaSolicitudes> {
                       'en "Aceptadas".'
                 : 'Rechazaste la solicitud.',
           ),
+          persist: false, // con una acción, si no, queda fijo
           action: aceptada
               ? SnackBarAction(
                   label: 'Ver',

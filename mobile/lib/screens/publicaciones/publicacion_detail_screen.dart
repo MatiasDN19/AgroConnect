@@ -11,8 +11,10 @@ import '../../services/publicaciones_service.dart';
 import '../../services/solicitudes_compra_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/categorias.dart';
+import '../../utils/estado_publicacion.dart';
 import '../../utils/formato.dart';
 import '../../utils/whatsapp.dart';
+import '../../widgets/acciones_publicacion.dart';
 import '../../widgets/auth/partes_auth.dart';
 import '../../widgets/aviso_verificar_email.dart';
 import '../../widgets/barra_compra.dart';
@@ -22,6 +24,7 @@ import '../../widgets/hoja_solicitud_compra.dart';
 import '../../widgets/seccion_resenas.dart';
 import '../../widgets/whatsapp_button.dart';
 import '../productores/perfil_productor_screen.dart';
+import 'publicacion_form_screen.dart';
 
 /// Detalle de una publicación (KAN-118): galería, precio, stock, descripción
 /// y el productor con su teléfono. Arranca mostrando lo que ya se sabía por
@@ -31,7 +34,8 @@ import '../productores/perfil_productor_screen.dart';
 /// el menú ⋮ para denunciarla (KAN-133).
 /// Abajo, una barra fija para solicitar la compra (KAN-120).
 ///
-/// Se suma en su tarjeta: cambiar el estado (KAN-107).
+/// El dueño, en cambio, la puede editar (KAN-102) y cambiarle el estado
+/// (KAN-107).
 class PublicacionDetailScreen extends StatefulWidget {
   const PublicacionDetailScreen({
     super.key,
@@ -91,6 +95,8 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
 
   /// Si ya la denunció: lo dice el detalle, o acaba de hacerlo acá.
   bool _yaDenuncio = false;
+
+  bool _cambiandoEstado = false;
 
   int? get _usuarioId => widget.usuario?.id;
 
@@ -264,6 +270,44 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
         ),
       );
 
+  /// Editar y cambiar el estado: el dueño o un admin, como en la web.
+  bool _puedeEditar(Publicacion p) =>
+      _completa &&
+      !p.estaBloqueada &&
+      ((_usuarioId != null && _usuarioId == p.productor.id) ||
+          widget.usuario?.rol == Roles.admin);
+
+  Future<void> _editar() async {
+    final guardada = await Navigator.of(context).push(
+      MaterialPageRoute<Publicacion>(
+        builder: (_) => PublicacionFormScreen(
+          publicacionId: widget.id,
+          servicio: _servicio,
+          usuario: widget.usuario,
+          auth: widget.auth,
+        ),
+      ),
+    );
+    if (!mounted || guardada == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Guardamos los cambios.')));
+    _cargar();
+  }
+
+  Future<void> _cambiarEstado(Publicacion p, String estado) async {
+    if (_cambiandoEstado) return;
+    setState(() => _cambiandoEstado = true);
+    final cambio = await cambiarEstadoPublicacion(
+      context,
+      publicacion: p,
+      estado: estado,
+      servicio: _servicio,
+    );
+    if (mounted && cambio) await _cargar();
+    if (mounted) setState(() => _cambiandoEstado = false);
+  }
+
   void _abrirProductor(int id) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -384,6 +428,22 @@ class _PublicacionDetailScreenState extends State<PublicacionDetailScreen> {
                   const SizedBox(height: 12),
                   _AvisoSinStock(esDueno: _usuarioId == p.productor.id),
                 ],
+                if (p.estaBloqueada) ...[
+                  const SizedBox(height: 12),
+                  AvisoError(
+                    'La bloqueó un administrador.'
+                    '${p.motivoBloqueo == null ? '' : ' Motivo: ${p.motivoBloqueo}'}',
+                  ),
+                ],
+                if (_puedeEditar(p)) ...[
+                  const SizedBox(height: 12),
+                  AccionesPublicacion(
+                    publicacion: p,
+                    ocupada: _cambiandoEstado,
+                    alEditar: _editar,
+                    alCambiarEstado: (estado) => _cambiarEstado(p, estado),
+                  ),
+                ],
                 if (_error != null) ...[
                   const SizedBox(height: 16),
                   AvisoError(_error!),
@@ -473,6 +533,8 @@ class _GaleriaState extends State<_Galeria> {
     return Stack(
       fit: StackFit.expand,
       children: [
+        // Mientras carga la foto, que no quede un hueco en blanco.
+        const ColoredBox(color: Color(0xFFE2E8F0)),
         PageView.builder(
           itemCount: fotos.length,
           onPageChanged: (i) => setState(() => _actual = i),
@@ -614,12 +676,7 @@ class _Etiquetas extends StatelessWidget {
         if (!p.estaActiva)
           _Etiqueta(
             icono: LucideIcons.circlePause,
-            texto: switch (p.estado) {
-              'pausada' => 'Pausada',
-              'vendida' => 'Vendida',
-              'bloqueada' => 'Bloqueada',
-              final otro => otro,
-            },
+            texto: chipEstado(p.estado).texto,
             fondo: const Color(0xFFF1F5F9), // slate-100
             color: AppColors.texto2,
           ),
