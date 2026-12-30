@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ReferenciaMensualRequest;
+use App\Models\Auditoria;
 use App\Models\Categoria;
 use App\Models\ReferenciaMensual;
 use Carbon\Carbon;
@@ -51,6 +52,8 @@ class ReferenciaMensualController extends Controller
     {
         $referencia = ReferenciaMensual::create($request->validated());
 
+        Auditoria::registrar($request->user(), 'crear_referencia', $referencia, $this->detalle($referencia));
+
         return redirect()->back()->with('success', 'Referencia del mes agregada exitosamente.');
     }
 
@@ -59,7 +62,10 @@ class ReferenciaMensualController extends Controller
      */
     public function update(ReferenciaMensualRequest $request, ReferenciaMensual $referencia): RedirectResponse
     {
+        $productoAnterior = $referencia->producto;
         $referencia->update($request->validated());
+
+        Auditoria::registrarCambios($request->user(), 'editar_referencia', $referencia, $productoAnterior);
 
         return redirect()->back()->with('success', 'Referencia actualizada exitosamente.');
     }
@@ -67,9 +73,11 @@ class ReferenciaMensualController extends Controller
     /**
      * Remove the specified monthly reference from storage.
      */
-    public function destroy(ReferenciaMensual $referencia): RedirectResponse
+    public function destroy(Request $request, ReferenciaMensual $referencia): RedirectResponse
     {
         $referencia->delete();
+
+        Auditoria::registrar($request->user(), 'eliminar_referencia', $referencia, $this->detalle($referencia));
 
         return redirect()->back()->with('success', 'Referencia eliminada exitosamente.');
     }
@@ -117,9 +125,31 @@ class ReferenciaMensualController extends Controller
             }
         }
 
+        if ($copiadas > 0) {
+            Auditoria::registrar($request->user(), 'copiar_referencias', null, [
+                'datos' => ['mes' => $mesDestino, 'cantidad' => $copiadas],
+            ]);
+        }
+
         return redirect()->back()->with(
             'success',
             "Se copiaron {$copiadas} referencias del mes anterior sin duplicar."
         );
+    }
+
+    /**
+     * Lo que se guarda en la auditoría al crear o eliminar una referencia.
+     *
+     * @return array<string, mixed>
+     */
+    private function detalle(ReferenciaMensual $referencia): array
+    {
+        return [
+            'titulo' => $referencia->producto,
+            'datos' => [
+                'mes' => $referencia->mes->toDateString(),
+                ...$referencia->only(['precio_referencia', 'unidad', 'cantidad_plan_nutrir', 'nota']),
+            ],
+        ];
     }
 }

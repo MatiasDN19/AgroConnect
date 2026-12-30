@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Auditoria;
+use App\Models\Publicacion;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -51,7 +52,7 @@ class CuentaService
             ->values()
             ->all();
 
-        DB::transaction(function () use ($user): void {
+        DB::transaction(function () use ($user, $publicacionIds): void {
             $user->tokens()->delete();
 
             if (Schema::hasTable('sessions')) {
@@ -61,6 +62,17 @@ class CuentaService
             if (Schema::hasTable('password_reset_tokens')) {
                 DB::table('password_reset_tokens')->where('email', $user->email)->delete();
             }
+
+            // De las ediciones de sus publicaciones queda qué administrador las hizo, sin el
+            // contenido (descripción, precio...), que es del usuario que se va.
+            Auditoria::query()
+                ->where('accion', 'editar_publicacion')
+                ->where('auditable_type', (new Publicacion)->getMorphClass())
+                ->whereIn('auditable_id', $publicacionIds)
+                ->get()
+                ->each(fn (Auditoria $auditoria) => $auditoria->update([
+                    'detalle' => ['titulo' => $auditoria->detalle['titulo'] ?? null],
+                ]));
 
             Auditoria::where('admin_id', $user->id)->update(['admin_id' => null, 'ip' => null]);
 

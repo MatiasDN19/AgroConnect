@@ -245,6 +245,13 @@ class PublicacionController extends Controller
             is_array($fotosOrden) ? $fotosOrden : null,
         );
 
+        $this->publicacionService->registrarEdicionDeAdmin(
+            $publicacion,
+            $request->user(),
+            fotosAgregadas: is_array($fotos) ? count($fotos) : 0,
+            fotosEliminadas: is_array($fotosEliminar) ? count($fotosEliminar) : 0,
+        );
+
         return redirect()->route('publicaciones.show', $publicacion)
             ->with('success', 'Publicación actualizada exitosamente.');
     }
@@ -255,6 +262,7 @@ class PublicacionController extends Controller
     public function cambiarEstado(CambiarEstadoPublicacionRequest $request, Publicacion $publicacion): RedirectResponse
     {
         $publicacion->update($request->validated());
+        $this->publicacionService->registrarEdicionDeAdmin($publicacion, $request->user());
 
         return back(fallback: route('publicaciones.show', $publicacion))
             ->with('success', 'Estado de la publicación actualizado exitosamente.');

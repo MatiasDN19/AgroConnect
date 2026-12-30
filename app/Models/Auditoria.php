@@ -16,6 +16,14 @@ class Auditoria extends Model
 
     public $timestamps = false;
 
+    /**
+     * Filtros de Actividad que juntan varias acciones, para no tener uno por cada una.
+     */
+    public const GRUPOS = [
+        'categorias' => ['crear_categoria', 'editar_categoria', 'eliminar_categoria'],
+        'referencias' => ['crear_referencia', 'editar_referencia', 'eliminar_referencia', 'copiar_referencias'],
+    ];
+
     protected $fillable = [
         'admin_id',
         'accion',
@@ -52,6 +60,50 @@ class Auditoria extends Model
     public function auditable(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * Registra una edición con el antes y el después. Se llama después de guardar el modelo.
+     * Si no cambió nada (se guardó el formulario igual), no registra.
+     *
+     * @param  array<int, array{campo: string, antes: mixed, despues: mixed}>  $otrosCambios  Los que no son columnas (ej. fotos).
+     */
+    public static function registrarCambios(
+        User $admin,
+        string $accion,
+        Model $modelo,
+        string $titulo,
+        array $otrosCambios = [],
+    ): ?self {
+        $anteriores = $modelo->getPrevious();
+        $cambios = [];
+
+        foreach ($modelo->getChanges() as $campo => $despues) {
+            if ($campo === $modelo->getUpdatedAtColumn()) {
+                continue;
+            }
+
+            $antes = $anteriores[$campo] ?? null;
+
+            // El id no dice nada: se guarda el nombre que tenía la categoría en ese momento.
+            if ($campo === 'categoria_id') {
+                [$campo, $antes, $despues] = [
+                    'categoria',
+                    Categoria::find($antes)?->nombre,
+                    Categoria::find($despues)?->nombre,
+                ];
+            }
+
+            $cambios[] = ['campo' => $campo, 'antes' => $antes, 'despues' => $despues];
+        }
+
+        $cambios = [...$cambios, ...$otrosCambios];
+
+        if ($cambios === []) {
+            return null;
+        }
+
+        return static::registrar($admin, $accion, $modelo, ['titulo' => $titulo, 'cambios' => $cambios]);
     }
 
     /**

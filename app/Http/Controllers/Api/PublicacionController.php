@@ -153,6 +153,13 @@ class PublicacionController extends Controller
             is_array($fotosOrden) ? $fotosOrden : null,
         );
 
+        $this->publicacionService->registrarEdicionDeAdmin(
+            $publicacion,
+            $request->user(),
+            fotosAgregadas: is_array($fotos) ? count($fotos) : 0,
+            fotosEliminadas: is_array($fotosEliminar) ? count($fotosEliminar) : 0,
+        );
+
         $publicacion->load([
             'categoria:id,nombre',
             'usuario:id,name,telefono,localidad,socio_validado',
@@ -168,6 +175,7 @@ class PublicacionController extends Controller
     public function cambiarEstado(CambiarEstadoPublicacionRequest $request, Publicacion $publicacion): PublicacionResource
     {
         $publicacion->update($request->validated());
+        $this->publicacionService->registrarEdicionDeAdmin($publicacion, $request->user());
 
         return new PublicacionResource($publicacion);
     }
