@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreCategoriaRequest;
 use App\Http\Requests\UpdateCategoriaRequest;
+use App\Models\Auditoria;
 use App\Models\Categoria;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -52,7 +54,9 @@ class CategoriaController extends Controller
      */
     public function store(StoreCategoriaRequest $request): RedirectResponse
     {
-        Categoria::create($request->validated());
+        $categoria = Categoria::create($request->validated());
+
+        Auditoria::registrar($request->user(), 'crear_categoria', $categoria, ['titulo' => $categoria->nombre]);
 
         return redirect()->route('categorias.index')
             ->with('success', 'Categoría creada exitosamente.');
@@ -79,7 +83,10 @@ class CategoriaController extends Controller
      */
     public function update(UpdateCategoriaRequest $request, Categoria $categoria): RedirectResponse
     {
+        $nombreAnterior = $categoria->nombre;
         $categoria->update($request->validated());
+
+        Auditoria::registrarCambios($request->user(), 'editar_categoria', $categoria, $nombreAnterior);
 
         return redirect()->route('categorias.index')
             ->with('success', 'Categoría actualizada exitosamente.');
@@ -88,14 +95,25 @@ class CategoriaController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Categoria $categoria): RedirectResponse
+    public function destroy(Request $request, Categoria $categoria): RedirectResponse
     {
         if ($categoria->publicaciones()->exists()) {
             return redirect()->route('categorias.index')
                 ->with('error', 'No se puede eliminar la categoría porque tiene publicaciones asociadas.');
         }
 
+        // Las eliminadas no se ven en el listado, pero siguen usando la categoría.
+        if ($categoria->publicaciones()->onlyTrashed()->exists()) {
+            return redirect()->route('categorias.index')
+                ->with('error', 'No se puede eliminar la categoría porque la usan publicaciones eliminadas, que se conservan para poder revisarlas.');
+        }
+
         $categoria->delete();
+
+        Auditoria::registrar($request->user(), 'eliminar_categoria', $categoria, [
+            'titulo' => $categoria->nombre,
+            'datos' => $categoria->only(['descripcion']),
+        ]);
 
         return redirect()->route('categorias.index')
             ->with('success', 'Categoría eliminada exitosamente.');

@@ -7,6 +7,7 @@ use App\Http\Requests\BloquearPublicacionRequest;
 use App\Models\Auditoria;
 use App\Models\Categoria;
 use App\Models\Publicacion;
+use App\Services\PublicacionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -33,7 +34,10 @@ class PublicacionModeracionController extends Controller
                 });
             })
             ->when($request->filled('estado'), function ($query) use ($request) {
-                $query->where('estado', $request->input('estado'));
+                // "eliminada" no es un estado de la tabla: son las que tienen fecha de borrado.
+                $request->input('estado') === 'eliminada'
+                    ? $query->onlyTrashed()
+                    : $query->where('estado', $request->input('estado'));
             })
             ->when($request->filled('categoria_id'), function ($query) use ($request) {
                 $query->where('categoria_id', $request->input('categoria_id'));
@@ -103,27 +107,28 @@ class PublicacionModeracionController extends Controller
     }
 
     /**
-     * Eliminar definitivamente una publicación.
+     * Eliminar una publicación. Se conserva y se puede restaurar (ver PublicacionService).
      */
-    public function destroy(Publicacion $publicacion): RedirectResponse
+    public function destroy(Request $request, Publicacion $publicacion, PublicacionService $publicacionService): RedirectResponse
     {
-        $titulo = $publicacion->titulo;
-        $id = $publicacion->id;
+        $publicacionService->eliminar($publicacion, $request->user());
 
-        $publicacion->fotos->each->delete();
-        $publicacion->delete();
+        return back()->with('success', 'Publicación eliminada. La podés restaurar desde el filtro "Eliminadas".');
+    }
 
-        Auditoria::registrar(
-            admin: request()->user(),
-            accion: 'eliminar_publicacion',
-            auditable: null,
-            detalle: [
-                'publicacion_id' => $id,
-                'titulo' => $titulo,
-            ],
-            ipORequest: request()
-        );
+    /**
+     * Restaurar una publicación eliminada.
+     */
+    public function restaurar(Request $request, Publicacion $publicacion, PublicacionService $publicacionService): RedirectResponse
+    {
+        if (! $publicacion->trashed()) {
+            return back()->with('error', 'Esa publicación no está eliminada.');
+        }
 
-        return back()->with('success', 'Publicación eliminada correctamente.');
+        $publicacionService->restaurar($publicacion, $request->user());
+
+        return back()->with('success', $publicacion->estaBloqueada()
+            ? 'Publicación restaurada. Sigue bloqueada, como antes de eliminarla.'
+            : 'Publicación restaurada. El productor decide cuándo reactivarla.');
     }
 }

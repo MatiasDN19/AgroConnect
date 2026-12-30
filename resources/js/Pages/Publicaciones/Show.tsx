@@ -35,8 +35,10 @@ import {
     LockOpen,
     MapPin,
     Phone,
+    RotateCcw,
     ShieldAlert,
     ShieldCheck,
+    Trash2,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -133,6 +135,9 @@ export default function Show({
     // ve el motivo pero no puede cambiarle el estado (el backend lo rechaza).
     const esAdmin = auth.user.rol === 'admin';
     const bloqueada = publicacion.estado === 'bloqueada';
+    // Eliminada: solo la ve un admin, para revisarla o restaurarla.
+    const eliminada = Boolean(publicacion.deleted_at);
+    const [restaurando, setRestaurando] = useState(false);
     const [bloqueando, setBloqueando] = useState(false);
     const [desbloqueando, setDesbloqueando] = useState(false);
 
@@ -144,6 +149,18 @@ export default function Show({
                 preserveScroll: true,
                 onStart: () => setDesbloqueando(true),
                 onFinish: () => setDesbloqueando(false),
+            },
+        );
+    };
+
+    const restaurar = () => {
+        router.patch(
+            route('admin.publicaciones.restaurar', publicacion.id),
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setRestaurando(true),
+                onFinish: () => setRestaurando(false),
             },
         );
     };
@@ -212,6 +229,32 @@ export default function Show({
 
             <div className="py-12">
                 <div className="mx-auto max-w-5xl space-y-6 sm:px-6 lg:px-8">
+                    {publicacion.deleted_at && (
+                        <div
+                            role="status"
+                            className="flex gap-3 rounded-md bg-red-50 p-4 text-sm text-red-900"
+                        >
+                            <Trash2
+                                className="mt-0.5 h-5 w-5 shrink-0 text-red-600"
+                                aria-hidden="true"
+                            />
+                            <div className="space-y-1">
+                                <p className="font-semibold">
+                                    Esta publicación se eliminó el{' '}
+                                    {formatoFecha.format(
+                                        new Date(publicacion.deleted_at),
+                                    )}
+                                    .
+                                </p>
+                                <p className="text-red-800/80">
+                                    Solo la ven los administradores. Si la
+                                    restaurás, el productor decide cuándo
+                                    reactivarla.
+                                </p>
+                            </div>
+                        </div>
+                    )}
+
                     {bloqueada && (
                         <div
                             role="status"
@@ -265,7 +308,7 @@ export default function Show({
                                     {publicacion.categoria.nombre}
                                 </span>
                                 {/* Favoritos (KAN-188): no en las propias publicaciones. */}
-                                {!esDueno && (
+                                {!esDueno && !eliminada && (
                                     <BotonFavorito
                                         publicacionId={publicacion.id}
                                         esFavorito={es_favorito}
@@ -310,7 +353,7 @@ export default function Show({
                                 </p>
                             </div>
 
-                            {puedeEditar && !bloqueada && (
+                            {puedeEditar && !bloqueada && !eliminada && (
                                 // Acciones del dueño (o admin): editar y cambiar estado.
                                 // Los botones de estado dependen del estado actual:
                                 //   activa  -> Pausar, Marcar vendida
@@ -366,8 +409,7 @@ export default function Show({
                             )}
 
                             {esAdmin && (
-                                // Moderación (KAN-222). Eliminar queda solo en el panel: el backend
-                                // vuelve a la página anterior y desde acá ya no existiría.
+                                // Moderación (KAN-222). Eliminar queda solo en el panel.
                                 <div className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 p-3">
                                     <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
                                         <ShieldCheck
@@ -376,7 +418,20 @@ export default function Show({
                                         />
                                         Moderación
                                     </span>
-                                    {bloqueada ? (
+                                    {eliminada ? (
+                                        <button
+                                            type="button"
+                                            onClick={restaurar}
+                                            disabled={restaurando}
+                                            className="inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-green-700 ring-1 ring-green-300 transition hover:bg-green-50 disabled:opacity-50"
+                                        >
+                                            <RotateCcw
+                                                className="h-3.5 w-3.5"
+                                                aria-hidden="true"
+                                            />
+                                            Restaurar
+                                        </button>
+                                    ) : bloqueada ? (
                                         <button
                                             type="button"
                                             onClick={desbloquear}
@@ -407,6 +462,9 @@ export default function Show({
                                             'admin.publicaciones.index',
                                             {
                                                 q: publicacion.titulo,
+                                                ...(eliminada && {
+                                                    estado: 'eliminada',
+                                                }),
                                             },
                                         )}
                                         className="ms-auto text-xs font-medium text-marca-azul-profundo hover:underline"
@@ -585,7 +643,7 @@ export default function Show({
                                 ))}
                             </ul>
                         )}
-                        {!esDueno && (
+                        {!esDueno && !eliminada && (
                             <div className="mt-6 border-t border-gray-100 pt-6">
                                 {yaReseno ? (
                                     <p className="text-sm text-gray-600">

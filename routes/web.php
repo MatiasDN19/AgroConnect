@@ -78,6 +78,7 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('/publicaciones/{publicacion}', [PublicacionController::class, 'show'])
+        ->withTrashed() // solo la ve un admin: lo controla el controller
         ->can('view', 'publicacion')
         ->name('publicaciones.show');
 
@@ -121,6 +122,9 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::patch('/admin/publicaciones/{publicacion}/bloquear', [PublicacionModeracionController::class, 'bloquear'])->name('admin.publicaciones.bloquear');
     Route::patch('/admin/publicaciones/{publicacion}/desbloquear', [PublicacionModeracionController::class, 'desbloquear'])->name('admin.publicaciones.desbloquear');
     Route::delete('/admin/publicaciones/{publicacion}', [PublicacionModeracionController::class, 'destroy'])->name('admin.publicaciones.destroy');
+    Route::patch('/admin/publicaciones/{publicacion}/restaurar', [PublicacionModeracionController::class, 'restaurar'])
+        ->withTrashed()
+        ->name('admin.publicaciones.restaurar');
 
     Route::get('/admin/referencias', [ReferenciaMensualController::class, 'index'])->name('admin.referencias.index');
     Route::post('/admin/referencias', [ReferenciaMensualController::class, 'store'])->name('admin.referencias.store');

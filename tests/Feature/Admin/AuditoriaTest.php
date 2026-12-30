@@ -185,5 +185,5 @@ test('bloquear, desbloquear y eliminar publicación registran auditoría', funct
     $auditoriaEliminacion = Auditoria::where('accion', 'eliminar_publicacion')->first();
     expect($auditoriaEliminacion)->not->toBeNull();
     expect($auditoriaEliminacion->detalle['titulo'])->toBe('Miel orgánica pura');
-    expect($auditoriaEliminacion->auditable_id)->toBeNull();
+    expect($auditoriaEliminacion->auditable_id)->toBe($publicacion->id);
 });

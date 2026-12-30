@@ -44,7 +44,7 @@ class NuevaAlertaMail extends Mailable implements ShouldQueue
     public function content(): Content
     {
         return new Content(
-            view: 'emails.nueva-alerta',
+            markdown: 'emails.nueva-alerta',
         );
     }
 

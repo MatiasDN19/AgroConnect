@@ -7,6 +7,7 @@ use App\Models\Alerta;
 use App\Models\Publicacion;
 use App\Models\SolicitudCompra;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
@@ -124,6 +125,44 @@ class SolicitudCompraService
         }
 
         return $solicitud;
+    }
+
+    /**
+     * Rechaza las solicitudes pendientes de una publicación y devuelve las que rechazó.
+     * No avisa: se usa dentro de una transacción (ver avisarPublicacionEliminada).
+     *
+     * @return Collection<int, SolicitudCompra>
+     */
+    public function rechazarPendientes(Publicacion $publicacion): Collection
+    {
+        $pendientes = $publicacion->solicitudesCompra()
+            ->where('estado', SolicitudCompra::ESTADO_PENDIENTE)
+            ->with('usuario')
+            ->lockForUpdate()
+            ->get();
+
+        $pendientes->each->update(['estado' => SolicitudCompra::ESTADO_RECHAZADA]);
+
+        return $pendientes;
+    }
+
+    /**
+     * Avisa a los compradores que su solicitud se rechazó porque la publicación se eliminó.
+     * La alerta no enlaza la publicación, porque ya no la pueden ver.
+     *
+     * @param  Collection<int, SolicitudCompra>  $solicitudes
+     */
+    public function avisarPublicacionEliminada(Collection $solicitudes, Publicacion $publicacion): void
+    {
+        foreach ($solicitudes as $solicitud) {
+            if ($solicitud->usuario) {
+                $this->notificarUsuario(
+                    $solicitud->usuario,
+                    'solicitud_compra_rechazada',
+                    "Tu solicitud por '{$publicacion->titulo}' fue rechazada porque la publicación se eliminó."
+                );
+            }
+        }
     }
 
     /**

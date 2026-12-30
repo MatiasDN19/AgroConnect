@@ -1,6 +1,6 @@
 # Términos y Condiciones de Uso y Política de Privacidad — AgroConnect
 
-**Fecha de última actualización:** 3 de diciembre de 2026  
+**Fecha de última actualización:** 29 de diciembre de 2026  
 **Ámbito de aplicación:** Plataforma AgroConnect (Consorcio Productivo de Laguna Naineck, Formosa, Argentina)
 
 ---
@@ -44,7 +44,7 @@ Con el fin de garantizar la seguridad, la convivencia y la confiabilidad de la c
 2. **Moderación Administrativa:** El equipo administrador del Consorcio revisará las denuncias recibidas y podrá:
    * **Bloquear preventivamente o definitivamente una publicación:** Indicando el motivo formal al productor dueño. Las publicaciones bloqueadas no serán visibles para el público general ni en búsquedas.
    * **Inhabilitar cuentas de usuario:** Ante reiteradas infracciones, denuncias justificadas o conducta fraudulenta, el administrador podrá inhabilitar el acceso a la plataforma tanto en la web como en la app móvil.
-3. **Eliminación:** Los administradores se reservan el derecho de dar de baja cualquier contenido que infrinja la ley, las normas comunitarias o el propósito cooperativo del Consorcio.
+3. **Eliminación:** Los administradores se reservan el derecho de dar de baja cualquier contenido que infrinja la ley, las normas comunitarias o el propósito cooperativo del Consorcio. El contenido dado de baja deja de verse, pero se conserva para que los administradores puedan revisar el caso o restaurarlo, y se borra en forma definitiva si su dueño elimina la cuenta.
 
 ---
 
@@ -73,16 +73,17 @@ Los datos personales son utilizados pura y exclusivamente para:
 Para funcionar, la plataforma usa proveedores de servicios que tratan los datos **solo por cuenta de AgroConnect** y para la tarea que se les encarga:
 * **DonWeb (Dattatec):** el servidor donde se alojan la plataforma y su base de datos.
 * **Brevo:** el envío de los correos de la plataforma (verificación de email, avisos y códigos de seguridad), para lo cual recibe la dirección de email del destinatario y el contenido del mensaje.
+* **Google Drive:** el resguardo de las copias de seguridad fuera del servidor. Se cifran antes de enviarlas, así que Google no puede leer su contenido.
 
 Los datos viajan cifrados (HTTPS) entre el dispositivo del usuario y el servidor.
 
 ### 5.2.1. Conservación y Copias de Seguridad
-Los datos se conservan mientras la cuenta esté activa. Para poder recuperar el sistema ante una falla, todas las noches se hace una copia de seguridad de la base de datos y de las fotos, que se borra automáticamente a los **14 días**. Por eso, después de eliminar una cuenta, sus datos pueden permanecer en esas copias hasta 14 días; solo se usan para restaurar el sistema.
+Los datos se conservan mientras la cuenta esté activa. Para poder recuperar el sistema ante una falla, todas las noches se hace una copia de seguridad de la base de datos y de las fotos, que se guarda en el servidor y, cifrada, en Google Drive, y se borra automáticamente de los dos lugares a los **14 días**. Por eso, después de eliminar una cuenta, sus datos pueden permanecer en esas copias hasta 14 días; solo se usan para restaurar el sistema.
 
 ### 5.3. Derechos de Acceso, Rectificación y Supresión (Baja de Cuenta)
 El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita, así como solicitar su actualización, rectificación o supresión:
 * **Modificación y Actualización:** El usuario puede modificar su información de perfil y teléfono en cualquier momento desde la sección de configuración de su perfil.
-* **Baja o Eliminación de Cuenta:** Todo usuario puede eliminar en forma definitiva su cuenta y sus datos personales desde la sección "Mi perfil" de la web o de la app, confirmando con su contraseña. Si no puede ingresar, puede pedir la baja por correo electrónico desde la dirección con la que se registró; los pasos, qué se borra y los plazos están explicados en [agroconecctapp.com.ar/eliminar-cuenta](https://agroconecctapp.com.ar/eliminar-cuenta). Al eliminar la cuenta se borran sus datos, publicaciones con sus fotos, reseñas, solicitudes de compra, favoritos, alertas y denuncias, salvo lo indicado en el punto 5.2.1 sobre las copias de seguridad.
+* **Baja o Eliminación de Cuenta:** Todo usuario puede eliminar en forma definitiva su cuenta y sus datos personales desde la sección "Mi perfil" de la web o de la app, confirmando con su contraseña. Si no puede ingresar, puede pedir la baja por correo electrónico desde la dirección con la que se registró; los pasos, qué se borra y los plazos están explicados en [agroconecctapp.com.ar/eliminar-cuenta](https://agroconecctapp.com.ar/eliminar-cuenta). Al eliminar la cuenta se borran sus datos, publicaciones con sus fotos, reseñas, solicitudes de compra, favoritos, alertas y denuncias, incluidas las publicaciones que un administrador haya dado de baja, salvo lo indicado en el punto 5.2.1 sobre las copias de seguridad.
 
 ---
 

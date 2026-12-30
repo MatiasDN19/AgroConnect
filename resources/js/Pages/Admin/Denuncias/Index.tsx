@@ -202,6 +202,10 @@ export default function Index({
                                                                     .usuario
                                                                     ?.name ??
                                                                     'usuario desconocido'}
+                                                                {denuncia
+                                                                    .publicacion
+                                                                    .deleted_at &&
+                                                                    ' · eliminada'}
                                                             </p>
                                                             {/* Atajo a la moderación (KAN-222): abre la sección de
                                                                 Publicaciones ya filtrada por esta publicación. */}
@@ -212,6 +216,11 @@ export default function Index({
                                                                         q: denuncia
                                                                             .publicacion
                                                                             .titulo,
+                                                                        ...(denuncia
+                                                                            .publicacion
+                                                                            .deleted_at && {
+                                                                            estado: 'eliminada',
+                                                                        }),
                                                                     },
                                                                 )}
                                                                 className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:underline"

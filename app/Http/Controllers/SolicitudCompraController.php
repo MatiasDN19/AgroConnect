@@ -29,7 +29,7 @@ class SolicitudCompraController extends Controller
                 $q->where('usuario_id', $request->user()->id);
             })
             ->with([
-                'publicacion:id,titulo,precio,unidad',
+                'publicacion:id,titulo,precio,unidad,deleted_at',
                 'usuario:id,name,email,telefono',
             ])
             ->latest()
@@ -40,7 +40,10 @@ class SolicitudCompraController extends Controller
             // de User entre solicitudes del mismo comprador (makeHidden afectaría a todas).
             ->map(fn (SolicitudCompra $solicitud) => [
                 ...$solicitud->only(['id', 'estado', 'cantidad', 'mensaje', 'created_at', 'updated_at']),
-                'publicacion' => $solicitud->publicacion?->only(['id', 'titulo', 'precio', 'unidad']),
+                'publicacion' => $solicitud->publicacion ? [
+                    ...$solicitud->publicacion->only(['id', 'titulo', 'precio', 'unidad']),
+                    'eliminada' => $solicitud->publicacion->trashed(),
+                ] : null,
                 'usuario' => $solicitud->usuario?->only(
                     $solicitud->estado === SolicitudCompra::ESTADO_ACEPTADA
                         ? ['id', 'name', 'email', 'telefono']
@@ -62,7 +65,7 @@ class SolicitudCompraController extends Controller
             ->where('usuario_id', $request->user()->id)
             ->with([
                 'publicacion' => function ($q) {
-                    $q->select('id', 'usuario_id', 'titulo', 'unidad')
+                    $q->select('id', 'usuario_id', 'titulo', 'unidad', 'deleted_at')
                         ->with([
                             'usuario:id,name,telefono,socio_validado',
                             'fotos' => fn ($f) => $f->orderBy('orden'),
@@ -84,6 +87,7 @@ class SolicitudCompraController extends Controller
                         'unidad' => $solicitud->publicacion?->unidad,
                         'portada' => $solicitud->publicacion?->fotos?->first()?->url,
                         'fotos' => $solicitud->publicacion?->fotos,
+                        'eliminada' => (bool) $solicitud->publicacion?->trashed(),
                     ],
                     'productor' => $productor ? [
                         'id' => $productor->id,

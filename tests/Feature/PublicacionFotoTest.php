@@ -175,7 +175,7 @@ test('otro usuario no puede modificar ni borrar fotos de una publicacion ajena',
     Storage::disk('public')->assertExists($rutaInicial);
 });
 
-test('al eliminar una publicacion se borran sus fotos asociadas del disco y base de datos', function () {
+test('al borrar definitivamente una publicacion se borran sus fotos asociadas del disco y base de datos', function () {
     Storage::fake('public');
 
     $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
@@ -195,7 +195,7 @@ test('al eliminar una publicacion se borran sus fotos asociadas del disco y base
 
     // Al borrar la publicación se disparan los eventos
     $publicacion->fotos->each->delete();
-    $publicacion->delete();
+    $publicacion->forceDelete();
 
     $this->assertDatabaseMissing('publicacion_fotos', ['id' => $foto1->id]);
     $this->assertDatabaseMissing('publicacion_fotos', ['id' => $foto2->id]);
