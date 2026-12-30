@@ -32,6 +32,8 @@ export interface Publicacion {
     // Moderación (KAN-221/222). El backend los manda solo al dueño y al admin.
     motivo_bloqueo?: string | null;
     bloqueada_at?: string | null;
+    // Con fecha si un admin la eliminó. Solo la puede ver un admin.
+    deleted_at?: string | null;
     // Ordenadas por "orden": la primera es la portada (KAN-204/205).
     // En el listado viene solo la portada; en el detalle y la edición, todas.
     fotos?: PublicacionFoto[];
@@ -67,7 +69,10 @@ export interface Denuncia {
     estado: EstadoDenuncia;
     created_at: string;
     usuario?: Pick<User, 'id' | 'name' | 'email'>;
-    publicacion?: Pick<Publicacion, 'id' | 'titulo' | 'usuario_id'> & {
+    publicacion?: Pick<
+        Publicacion,
+        'id' | 'titulo' | 'usuario_id' | 'deleted_at'
+    > & {
         usuario?: Pick<User, 'id' | 'name' | 'email'>;
     };
 }

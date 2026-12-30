@@ -95,6 +95,12 @@ class CategoriaController extends Controller
                 ->with('error', 'No se puede eliminar la categoría porque tiene publicaciones asociadas.');
         }
 
+        // Las eliminadas no se ven en el listado, pero siguen usando la categoría.
+        if ($categoria->publicaciones()->onlyTrashed()->exists()) {
+            return redirect()->route('categorias.index')
+                ->with('error', 'No se puede eliminar la categoría porque la usan publicaciones eliminadas, que se conservan para poder revisarlas.');
+        }
+
         $categoria->delete();
 
         return redirect()->route('categorias.index')

@@ -18,13 +18,14 @@ interface SolicitudEnviada {
     mensaje: string | null;
     created_at: string;
     updated_at: string;
-    // Si la publicación se eliminó, llega con todos los campos en null.
     publicacion: {
         id: number | null;
         titulo: string | null;
         unidad: string | null;
         portada: string | null;
         fotos?: { url: string }[];
+        // La eliminó un admin: se muestra el título, sin link (daría 404).
+        eliminada?: boolean;
     } | null;
     productor: {
         id: number;
@@ -186,7 +187,19 @@ export default function Enviadas({
 
                                                 <h3 className="text-base font-bold text-slate-900">
                                                     {solicitud.publicacion
-                                                        ?.id ? (
+                                                        ?.eliminada ? (
+                                                        <>
+                                                            {
+                                                                solicitud
+                                                                    .publicacion
+                                                                    .titulo
+                                                            }{' '}
+                                                            <span className="text-sm font-normal text-slate-500">
+                                                                (eliminada)
+                                                            </span>
+                                                        </>
+                                                    ) : solicitud.publicacion
+                                                          ?.id ? (
                                                         <Link
                                                             href={route(
                                                                 'publicaciones.show',

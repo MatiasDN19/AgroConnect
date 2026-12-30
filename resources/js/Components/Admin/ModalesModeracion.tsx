@@ -102,8 +102,8 @@ export function ModalBloquear({
     );
 }
 
-// Eliminar: definitivo (también borra las fotos). Solo desde el panel de moderación:
-// el backend vuelve a la página anterior, y desde el detalle esa página ya no existiría.
+// Eliminar: deja de verse para todos, pero se conserva y se puede restaurar desde el
+// panel, con el filtro "Eliminadas".
 export function ModalEliminar({
     publicacion,
     onCerrar,
@@ -137,9 +137,11 @@ export function ModalEliminar({
                     ¿Eliminar la publicación?
                 </h2>
                 <p className="mt-1 text-sm text-gray-600">
-                    “{publicacion?.titulo}” se borra definitivamente, junto con
-                    sus fotos. <strong>No se puede deshacer.</strong> Si solo
-                    querés sacarla del marketplace, bloqueala.
+                    “{publicacion?.titulo}” deja de verse para todos, también
+                    para el productor. Las solicitudes de compra pendientes se
+                    rechazan y les avisamos a los compradores. La podés
+                    restaurar desde el filtro <strong>Eliminadas</strong>. Si
+                    querés que el productor vea el motivo, bloqueala.
                 </p>
 
                 <div className="mt-6 flex justify-end gap-3">

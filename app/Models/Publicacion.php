@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
     'usuario_id',
@@ -25,7 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Publicacion extends Model
 {
     /** @use HasFactory<PublicacionFactory> */
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     // Explícito porque la pluralización automática de Eloquent (en inglés)
     // convertiría "Publicacion" en "publicacions" en vez de "publicaciones".

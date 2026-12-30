@@ -18,6 +18,7 @@ class FavoritoController extends Controller
     {
         $favoritos = Favorito::query()
             ->where('usuario_id', $request->user()->id)
+            ->whereHas('publicacion') // sin las eliminadas
             ->with([
                 'publicacion' => fn ($query) => $query
                     ->withAvg('resenas as puntuacion_promedio', 'puntuacion')

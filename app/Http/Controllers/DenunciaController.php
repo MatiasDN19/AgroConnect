@@ -31,7 +31,7 @@ class DenunciaController extends Controller
             })
             ->with([
                 'usuario:id,name,email',
-                'publicacion:id,titulo,usuario_id',
+                'publicacion:id,titulo,usuario_id,deleted_at',
                 'publicacion.usuario:id,name,email',
             ])
             ->latest()
@@ -79,12 +79,14 @@ class DenunciaController extends Controller
                 ipORequest: $request
             );
 
+            // Si la publicación se eliminó, la alerta no la enlaza: ya no la pueden ver.
+            $publicacionAEnlazar = $denuncia->publicacion?->trashed() ? null : $denuncia->publicacion_id;
             $tituloPublicacion = $denuncia->publicacion?->titulo ?? 'tu publicación';
 
             // Alerta al denunciante
             $alertaDenunciante = Alerta::create([
                 'usuario_id' => $denuncia->usuario_id,
-                'publicacion_id' => $denuncia->publicacion_id,
+                'publicacion_id' => $publicacionAEnlazar,
                 'tipo' => 'denuncia_resuelta',
                 'mensaje' => "Tu denuncia sobre la publicación '{$tituloPublicacion}' fue marcada como {$estado}.",
                 'leida' => false,
@@ -104,7 +106,7 @@ class DenunciaController extends Controller
             if ($denuncia->publicacion && $denuncia->publicacion->usuario_id) {
                 $alertaDueno = Alerta::create([
                     'usuario_id' => $denuncia->publicacion->usuario_id,
-                    'publicacion_id' => $denuncia->publicacion_id,
+                    'publicacion_id' => $publicacionAEnlazar,
                     'tipo' => 'denuncia_resuelta',
                     'mensaje' => "La denuncia sobre tu publicación '{$tituloPublicacion}' fue marcada como {$estado}.",
                     'leida' => false,

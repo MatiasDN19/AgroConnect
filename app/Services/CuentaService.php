@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Auditoria;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -31,12 +32,15 @@ class CuentaService
      * - Limpia sesiones web y tokens de restablecimiento de contraseña.
      * - Elimina el registro en `users`, propagando por ON DELETE CASCADE sus
      *   publicaciones, fotos en BD, favoritos, reseñas, solicitudes de compra,
-     *   denuncias, alertas, cuentas sociales, códigos de verificación y auditorías.
-     * - Elimina del disco público los archivos y carpetas de fotos de sus publicaciones.
+     *   denuncias, alertas, cuentas sociales y códigos de verificación.
+     * - Elimina del disco público los archivos y carpetas de fotos de sus publicaciones,
+     *   incluidas las que ya había eliminado un administrador.
+     * - Si era administrador, conserva lo que hizo en la auditoría, sin su nombre ni su IP.
      */
     public function eliminarCuenta(User $user): void
     {
         $publicaciones = $user->publicaciones()
+            ->withTrashed()
             ->with('fotos:id,publicacion_id,ruta')
             ->get(['id']);
 
@@ -57,6 +61,8 @@ class CuentaService
             if (Schema::hasTable('password_reset_tokens')) {
                 DB::table('password_reset_tokens')->where('email', $user->email)->delete();
             }
+
+            Auditoria::where('admin_id', $user->id)->update(['admin_id' => null, 'ip' => null]);
 
             $user->delete();
         });
