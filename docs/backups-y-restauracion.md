@@ -13,7 +13,7 @@ Los comandos se corren en el servidor, por SSH, con un usuario que tenga `sudo`.
 | Hora | Qué pasa | Dónde queda | Cuánto se conserva |
 |---|---|---|---|
 | 3:30 | Copia de la base de datos y de las fotos | Servidor, en `/var/backups/agroconnect` | 14 días |
-| 3:45 | Esas copias se cifran y se suben | Google Drive de AgroConnect, carpeta `backups` | 30 días |
+| 3:45 | Esas copias se cifran y se suben | Google Drive de AgroConnect, carpeta `backups` | 14 días |
 
 Cada noche se generan dos archivos:
 
@@ -21,6 +21,8 @@ Cada noche se generan dos archivos:
 - `fotos-AAAA-MM-DD_HHMM.tar.gz`: las fotos subidas por los usuarios.
 
 En Drive tienen además la terminación `.bin` y **no se pueden abrir directamente**, porque están cifrados.
+
+Los 14 días no son casuales: es el plazo que prometen los términos (punto 5.2.1) y la página de eliminar cuenta. Por eso Drive borra las copias sin pasar por la papelera. Si se cambia el plazo, hay que cambiarlo en los tres lugares.
 
 **No entran en el backup:**
 

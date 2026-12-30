@@ -167,11 +167,11 @@ export default function EliminarCuenta() {
                         <p>
                             Para poder recuperar el sistema ante una falla,
                             todas las noches se hace una copia de seguridad de
-                            la base de datos. Esas copias se borran solas a los{' '}
-                            {DIAS_BACKUP} días, así que tus datos pueden quedar
-                            en ellas hasta {DIAS_BACKUP} días después de
-                            eliminar la cuenta. Solo se usan para restaurar el
-                            sistema y nadie las consulta.
+                            la base de datos y de las fotos. Esas copias se
+                            borran solas a los {DIAS_BACKUP} días, así que tus
+                            datos pueden quedar en ellas hasta {DIAS_BACKUP}{' '}
+                            días después de eliminar la cuenta. Solo se usan
+                            para restaurar el sistema y nadie las consulta.
                         </p>
                     </Tarjeta>
                 </Seccion>

@@ -12,10 +12,12 @@
 #   1. Chequea que haya un backup de la base y otro de las fotos de las últimas
 #      26 horas, y que no estén dañados.
 #   2. Sube a Drive lo que falte. rclone cifra antes de subir.
-#   3. Borra de Drive las copias de más de 30 días.
+#   3. Borra de Drive las copias de más de 14 días, sin pasar por la papelera
+#      (que las guardaría más tiempo). Es el plazo que prometen los términos
+#      (punto 5.2.1) y la página de eliminar cuenta: si cambia, cambiarlo ahí.
 #
 # Si el backup diario deja de generarse, se frena en el paso 1 y no borra nada:
-# si no, a los 30 días habría vaciado Drive sin que nadie se entere.
+# si no, a los 14 días habría vaciado Drive sin que nadie se entere.
 #
 # Necesita un remoto de rclone de tipo "crypt" llamado "agroconnect-cifrado".
 # Las claves viven en la configuración de rclone del servidor, nunca en el repo.
@@ -24,7 +26,7 @@ set -euo pipefail
 
 ORIGEN="${ORIGEN:-/var/backups/agroconnect}"
 REMOTO="${REMOTO:-agroconnect-cifrado}"
-DIAS_EN_DRIVE="${DIAS_EN_DRIVE:-30}"
+DIAS_EN_DRIVE="${DIAS_EN_DRIVE:-14}"
 
 error() {
     printf '%s ERROR: %s\n' "$(date '+%F %T')" "$*" >&2
@@ -49,6 +51,6 @@ echo "Subiendo backups a Drive..."
 rclone copy "$ORIGEN" "$REMOTO:"
 
 echo "Borrando de Drive las copias de más de $DIAS_EN_DRIVE días..."
-rclone delete "$REMOTO:" --min-age "${DIAS_EN_DRIVE}d"
+rclone delete "$REMOTO:" --min-age "${DIAS_EN_DRIVE}d" --drive-use-trash=false
 
 echo "$(date '+%F %T') subida a Drive OK"

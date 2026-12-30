@@ -1,6 +1,6 @@
 # Términos y Condiciones de Uso y Política de Privacidad — AgroConnect
 
-**Fecha de última actualización:** 3 de diciembre de 2026  
+**Fecha de última actualización:** 29 de diciembre de 2026  
 **Ámbito de aplicación:** Plataforma AgroConnect (Consorcio Productivo de Laguna Naineck, Formosa, Argentina)
 
 ---
@@ -73,11 +73,12 @@ Los datos personales son utilizados pura y exclusivamente para:
 Para funcionar, la plataforma usa proveedores de servicios que tratan los datos **solo por cuenta de AgroConnect** y para la tarea que se les encarga:
 * **DonWeb (Dattatec):** el servidor donde se alojan la plataforma y su base de datos.
 * **Brevo:** el envío de los correos de la plataforma (verificación de email, avisos y códigos de seguridad), para lo cual recibe la dirección de email del destinatario y el contenido del mensaje.
+* **Google Drive:** el resguardo de las copias de seguridad fuera del servidor. Se cifran antes de enviarlas, así que Google no puede leer su contenido.
 
 Los datos viajan cifrados (HTTPS) entre el dispositivo del usuario y el servidor.
 
 ### 5.2.1. Conservación y Copias de Seguridad
-Los datos se conservan mientras la cuenta esté activa. Para poder recuperar el sistema ante una falla, todas las noches se hace una copia de seguridad de la base de datos y de las fotos, que se borra automáticamente a los **14 días**. Por eso, después de eliminar una cuenta, sus datos pueden permanecer en esas copias hasta 14 días; solo se usan para restaurar el sistema.
+Los datos se conservan mientras la cuenta esté activa. Para poder recuperar el sistema ante una falla, todas las noches se hace una copia de seguridad de la base de datos y de las fotos, que se guarda en el servidor y, cifrada, en Google Drive, y se borra automáticamente de los dos lugares a los **14 días**. Por eso, después de eliminar una cuenta, sus datos pueden permanecer en esas copias hasta 14 días; solo se usan para restaurar el sistema.
 
 ### 5.3. Derechos de Acceso, Rectificación y Supresión (Baja de Cuenta)
 El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita, así como solicitar su actualización, rectificación o supresión:
