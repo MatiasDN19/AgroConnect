@@ -57,6 +57,31 @@ class PublicacionService
     }
 
     /**
+     * Si un administrador editó la publicación de otro, registra qué cambió. Lo que cada
+     * uno hace con las suyas no se registra. Se llama después de guardar.
+     */
+    public function registrarEdicionDeAdmin(
+        Publicacion $publicacion,
+        User $usuario,
+        int $fotosAgregadas = 0,
+        int $fotosEliminadas = 0,
+    ): void {
+        if (! $usuario->esAdmin() || $usuario->id === $publicacion->usuario_id) {
+            return;
+        }
+
+        $fotos = [];
+        if ($fotosAgregadas > 0) {
+            $fotos[] = ['campo' => 'fotos_agregadas', 'antes' => null, 'despues' => $fotosAgregadas];
+        }
+        if ($fotosEliminadas > 0) {
+            $fotos[] = ['campo' => 'fotos_eliminadas', 'antes' => null, 'despues' => $fotosEliminadas];
+        }
+
+        Auditoria::registrarCambios($usuario, 'editar_publicacion', $publicacion, $publicacion->titulo, $fotos);
+    }
+
+    /**
      * Restaura una publicación eliminada. Si estaba activa vuelve pausada, para que el
      * productor decida cuándo mostrarla. Si estaba bloqueada, sigue bloqueada.
      */

@@ -32,7 +32,8 @@ class ActividadController extends Controller
                     ]),
             ])
             ->when($request->filled('accion'), function ($query) use ($request) {
-                $query->where('accion', $request->input('accion'));
+                $accion = (string) $request->input('accion');
+                $query->whereIn('accion', Auditoria::GRUPOS[$accion] ?? [$accion]);
             })
             ->latest('created_at')
             ->paginate(20)
