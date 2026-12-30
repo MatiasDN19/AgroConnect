@@ -28,9 +28,13 @@ class Denuncia extends Model
         return $this->belongsTo(User::class, 'usuario_id');
     }
 
-    /** @return BelongsTo<Publicacion, $this> */
+    /**
+     * Incluye las publicaciones eliminadas: la denuncia explica por qué se eliminó.
+     *
+     * @return BelongsTo<Publicacion, $this>
+     */
     public function publicacion(): BelongsTo
     {
-        return $this->belongsTo(Publicacion::class, 'publicacion_id');
+        return $this->belongsTo(Publicacion::class, 'publicacion_id')->withTrashed();
     }
 }

@@ -45,10 +45,12 @@ class SolicitudCompra extends Model
     }
 
     /**
+     * Incluye las publicaciones eliminadas: comprador y productor conservan su historial.
+     *
      * @return BelongsTo<Publicacion, $this>
      */
     public function publicacion(): BelongsTo
     {
-        return $this->belongsTo(Publicacion::class, 'publicacion_id');
+        return $this->belongsTo(Publicacion::class, 'publicacion_id')->withTrashed();
     }
 }

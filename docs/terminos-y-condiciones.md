@@ -44,7 +44,7 @@ Con el fin de garantizar la seguridad, la convivencia y la confiabilidad de la c
 2. **Moderación Administrativa:** El equipo administrador del Consorcio revisará las denuncias recibidas y podrá:
    * **Bloquear preventivamente o definitivamente una publicación:** Indicando el motivo formal al productor dueño. Las publicaciones bloqueadas no serán visibles para el público general ni en búsquedas.
    * **Inhabilitar cuentas de usuario:** Ante reiteradas infracciones, denuncias justificadas o conducta fraudulenta, el administrador podrá inhabilitar el acceso a la plataforma tanto en la web como en la app móvil.
-3. **Eliminación:** Los administradores se reservan el derecho de dar de baja cualquier contenido que infrinja la ley, las normas comunitarias o el propósito cooperativo del Consorcio.
+3. **Eliminación:** Los administradores se reservan el derecho de dar de baja cualquier contenido que infrinja la ley, las normas comunitarias o el propósito cooperativo del Consorcio. El contenido dado de baja deja de verse, pero se conserva para que los administradores puedan revisar el caso o restaurarlo, y se borra en forma definitiva si su dueño elimina la cuenta.
 
 ---
 
@@ -83,7 +83,7 @@ Los datos se conservan mientras la cuenta esté activa. Para poder recuperar el 
 ### 5.3. Derechos de Acceso, Rectificación y Supresión (Baja de Cuenta)
 El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita, así como solicitar su actualización, rectificación o supresión:
 * **Modificación y Actualización:** El usuario puede modificar su información de perfil y teléfono en cualquier momento desde la sección de configuración de su perfil.
-* **Baja o Eliminación de Cuenta:** Todo usuario puede eliminar en forma definitiva su cuenta y sus datos personales desde la sección "Mi perfil" de la web o de la app, confirmando con su contraseña. Si no puede ingresar, puede pedir la baja por correo electrónico desde la dirección con la que se registró; los pasos, qué se borra y los plazos están explicados en [agroconecctapp.com.ar/eliminar-cuenta](https://agroconecctapp.com.ar/eliminar-cuenta). Al eliminar la cuenta se borran sus datos, publicaciones con sus fotos, reseñas, solicitudes de compra, favoritos, alertas y denuncias, salvo lo indicado en el punto 5.2.1 sobre las copias de seguridad.
+* **Baja o Eliminación de Cuenta:** Todo usuario puede eliminar en forma definitiva su cuenta y sus datos personales desde la sección "Mi perfil" de la web o de la app, confirmando con su contraseña. Si no puede ingresar, puede pedir la baja por correo electrónico desde la dirección con la que se registró; los pasos, qué se borra y los plazos están explicados en [agroconecctapp.com.ar/eliminar-cuenta](https://agroconecctapp.com.ar/eliminar-cuenta). Al eliminar la cuenta se borran sus datos, publicaciones con sus fotos, reseñas, solicitudes de compra, favoritos, alertas y denuncias, incluidas las publicaciones que un administrador haya dado de baja, salvo lo indicado en el punto 5.2.1 sobre las copias de seguridad.
 
 ---
 

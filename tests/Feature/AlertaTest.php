@@ -216,7 +216,7 @@ test('al resolver una solicitud de compra se guarda publicacion_id en la alerta 
     ]);
 });
 
-test('al borrar una publicacion la alerta queda con publicacion_id null', function () {
+test('al borrar definitivamente una publicacion la alerta queda con publicacion_id null', function () {
     $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
 
     $publicacion = Publicacion::factory()->create([
@@ -234,7 +234,7 @@ test('al borrar una publicacion la alerta queda con publicacion_id null', functi
     expect($alerta->publicacion_id)->toBe($publicacion->id);
 
     // Borrar publicación
-    $publicacion->delete();
+    $publicacion->forceDelete();
 
     $alerta->refresh();
     expect($alerta->publicacion_id)->toBeNull();

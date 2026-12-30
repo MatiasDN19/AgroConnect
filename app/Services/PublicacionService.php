@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\Alerta;
+use App\Models\Auditoria;
 use App\Models\Categoria;
 use App\Models\Publicacion;
 use App\Models\PublicacionFoto;
@@ -18,6 +20,64 @@ use Illuminate\Support\Facades\DB;
 
 class PublicacionService
 {
+    public function __construct(
+        protected SolicitudCompraService $solicitudService
+    ) {}
+
+    /**
+     * Elimina una publicación desde la moderación. No se borra de la base: deja de
+     * verse, pero conserva fotos, reseñas y denuncias para poder revisarla o restaurarla.
+     * Las solicitudes de compra pendientes se rechazan y se les avisa a los compradores.
+     */
+    public function eliminar(Publicacion $publicacion, User $admin): void
+    {
+        $rechazadas = DB::transaction(function () use ($publicacion, $admin) {
+            $publicacion->delete();
+
+            $rechazadas = $this->solicitudService->rechazarPendientes($publicacion);
+
+            // Las alertas que llevaban a la publicación dejan de enlazarla: daría 404.
+            Alerta::where('publicacion_id', $publicacion->id)->update(['publicacion_id' => null]);
+
+            Auditoria::registrar(
+                admin: $admin,
+                accion: 'eliminar_publicacion',
+                auditable: $publicacion,
+                detalle: [
+                    'publicacion_id' => $publicacion->id,
+                    'titulo' => $publicacion->titulo,
+                ],
+            );
+
+            return $rechazadas;
+        });
+
+        // Fuera de la transacción: si algo falla arriba, no se avisa de algo que no pasó.
+        $this->solicitudService->avisarPublicacionEliminada($rechazadas, $publicacion);
+    }
+
+    /**
+     * Restaura una publicación eliminada. Si estaba activa vuelve pausada, para que el
+     * productor decida cuándo mostrarla. Si estaba bloqueada, sigue bloqueada.
+     */
+    public function restaurar(Publicacion $publicacion, User $admin): void
+    {
+        DB::transaction(function () use ($publicacion, $admin): void {
+            if ($publicacion->estado === Publicacion::ESTADO_ACTIVA) {
+                $publicacion->estado = Publicacion::ESTADO_PAUSADA;
+            }
+
+            $publicacion->restore();
+
+            Auditoria::registrar(
+                admin: $admin,
+                accion: 'restaurar_publicacion',
+                auditable: $publicacion,
+                detalle: ['titulo' => $publicacion->titulo],
+            );
+        });
+    }
+
     /**
      * Construye la consulta base del listado público de publicaciones activas,
      * compartida entre el controlador web y el controlador de la API.

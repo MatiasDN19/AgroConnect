@@ -26,6 +26,8 @@ interface Solicitud {
         titulo: string;
         precio: number | string;
         unidad: string;
+        // La eliminó un admin: se muestra el título, sin link (daría 404).
+        eliminada: boolean;
     } | null;
     usuario: {
         id: number;
@@ -219,7 +221,14 @@ function TarjetaSolicitud({
         <li className="space-y-3 rounded-lg bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                    {publicacion ? (
+                    {publicacion?.eliminada ? (
+                        <span className="font-medium text-gray-900">
+                            {publicacion.titulo}{' '}
+                            <span className="font-normal text-gray-500">
+                                (eliminada)
+                            </span>
+                        </span>
+                    ) : publicacion ? (
                         <Link
                             href={route('publicaciones.show', publicacion.id)}
                             className="font-medium text-gray-900 hover:underline"

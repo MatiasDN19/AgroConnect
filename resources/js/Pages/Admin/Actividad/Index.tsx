@@ -8,6 +8,7 @@ import {
     History,
     LockOpen,
     LucideIcon,
+    RotateCcw,
     Trash2,
     UserCheck,
     UserCog,
@@ -26,9 +27,12 @@ interface Actividad {
     // Datos extra según la acción: motivo, rol anterior y nuevo, estado...
     detalle: Record<string, string | number | null> | null;
     created_at: string;
+    // null si el administrador eliminó su cuenta: queda qué hizo, sin su nombre.
     admin: { id: number; name: string } | null;
     // Nombre del usuario o título de la publicación. null si ya no existe.
     afectado: string | null;
+    // Para abrir la publicación, aunque esté eliminada. null si ya no existe.
+    publicacion_id: number | null;
 }
 
 const ROLES: Record<string, string> = {
@@ -82,6 +86,12 @@ const ACCIONES: Record<
         Icono: Trash2,
         color: 'bg-red-100 text-red-700',
         frase: (quien) => <>eliminó la publicación {quien}</>,
+    },
+    restaurar_publicacion: {
+        filtro: 'Publicaciones restauradas',
+        Icono: RotateCcw,
+        color: 'bg-green-100 text-green-700',
+        frase: (quien) => <>restauró la publicación {quien}</>,
     },
     resolver_denuncia: {
         filtro: 'Denuncias resueltas',
@@ -242,10 +252,20 @@ function Renglon({ actividad }: { actividad: Actividad }) {
     const Icono = estilo?.Icono ?? History;
     const detalle = estilo?.detalle?.(actividad);
     const fecha = new Date(actividad.created_at);
-    const quien = (
+    const nombre = (
         <strong className="font-semibold text-slate-900">
             {actividad.afectado ?? '(ya no existe)'}
         </strong>
+    );
+    const quien = actividad.publicacion_id ? (
+        <Link
+            href={route('publicaciones.show', actividad.publicacion_id)}
+            className="underline-offset-2 hover:underline"
+        >
+            {nombre}
+        </Link>
+    ) : (
+        nombre
     );
 
     return (
@@ -263,7 +283,7 @@ function Renglon({ actividad }: { actividad: Actividad }) {
             <div className="min-w-0 flex-1 text-sm text-slate-600">
                 <p>
                     <strong className="font-semibold text-slate-900">
-                        {actividad.admin?.name ?? 'Un administrador'}
+                        {actividad.admin?.name ?? 'Administrador eliminado'}
                     </strong>{' '}
                     {/* Si el backend suma una acción nueva, se muestra su nombre. */}
                     {estilo

@@ -182,7 +182,7 @@ test('un administrador puede desbloquear una publicacion y queda en estado pausa
     expect($publicacion->bloqueada_at)->toBeNull();
 });
 
-test('un administrador puede eliminar definitivamente una publicacion y sus fotos asociadas', function () {
+test('al eliminar una publicacion se conservan la publicacion y sus fotos', function () {
     Storage::fake('public');
 
     $admin = User::factory()->create(['rol' => User::ROL_ADMIN]);
@@ -199,9 +199,9 @@ test('un administrador puede eliminar definitivamente una publicacion y sus foto
 
     $response->assertSessionHasNoErrors();
 
-    $this->assertDatabaseMissing('publicaciones', ['id' => $publicacion->id]);
-    $this->assertDatabaseMissing('publicacion_fotos', ['id' => $publicacionFoto->id]);
-    Storage::disk('public')->assertMissing($ruta);
+    $this->assertSoftDeleted($publicacion);
+    $this->assertDatabaseHas('publicacion_fotos', ['id' => $publicacionFoto->id]);
+    Storage::disk('public')->assertExists($ruta);
 });
 
 test('usuarios no administradores reciben 403 en todas las rutas de moderacion de publicaciones', function () {

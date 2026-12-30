@@ -6,7 +6,7 @@ import Desplegable, { opcionesCategorias } from '@/Components/Desplegable';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Categoria, EstadoPublicacion, Publicacion, User } from '@/types';
 import { Link, router } from '@inertiajs/react';
-import { Ban, Eye, LockOpen, Search, Trash2 } from 'lucide-react';
+import { Ban, Eye, LockOpen, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { CSSProperties, useEffect, useRef, useState } from 'react';
 
 // Sección "Publicaciones" del panel admin: moderación (KAN-222).
@@ -18,6 +18,8 @@ type Fila = Pick<
     'id' | 'titulo' | 'estado' | 'motivo_bloqueo' | 'bloqueada_at'
 > & {
     created_at: string;
+    // Con fecha si un administrador la eliminó: se conserva y se puede restaurar.
+    deleted_at: string | null;
     usuario: Pick<User, 'id' | 'name' | 'email'> | null;
     categoria: Pick<Categoria, 'id' | 'nombre'> | null;
     bloqueada_por: Pick<User, 'id' | 'name'> | null;
@@ -119,6 +121,18 @@ export default function Index({
         );
     };
 
+    const restaurar = (fila: Fila) => {
+        router.patch(
+            route('admin.publicaciones.restaurar', fila.id),
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setProcesandoId(fila.id),
+                onFinish: () => setProcesandoId(null),
+            },
+        );
+    };
+
     const hayFiltros = Boolean(
         filtros.q || filtros.estado || filtros.categoria_id,
     );
@@ -155,6 +169,7 @@ export default function Index({
                                 valor: e.valor,
                                 etiqueta: e.texto,
                             })),
+                            { valor: 'eliminada', etiqueta: 'Eliminadas' },
                         ]}
                     />
 
@@ -241,6 +256,7 @@ export default function Index({
                                             onDesbloquear={() =>
                                                 desbloquear(fila)
                                             }
+                                            onRestaurar={() => restaurar(fila)}
                                             onEliminar={() =>
                                                 setAEliminar(fila)
                                             }
@@ -318,6 +334,7 @@ function FilaPublicacion({
     procesando,
     onBloquear,
     onDesbloquear,
+    onRestaurar,
     onEliminar,
 }: {
     fila: Fila;
@@ -325,10 +342,12 @@ function FilaPublicacion({
     procesando: boolean;
     onBloquear: () => void;
     onDesbloquear: () => void;
+    onRestaurar: () => void;
     onEliminar: () => void;
 }) {
     const estado = ESTADOS.find((e) => e.valor === fila.estado) ?? ESTADOS[0];
     const bloqueada = fila.estado === 'bloqueada';
+    const eliminada = fila.deleted_at !== null;
 
     const base =
         'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-1 disabled:opacity-50';
@@ -367,10 +386,18 @@ function FilaPublicacion({
 
             <td className="px-4 py-4">
                 <span
-                    className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${estado.clases}`}
+                    className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        eliminada ? 'bg-red-100 text-red-800' : estado.clases
+                    }`}
                 >
-                    {estado.texto}
+                    {eliminada ? 'Eliminada' : estado.texto}
                 </span>
+                {fila.deleted_at && (
+                    <p className="mt-1 whitespace-nowrap text-xs text-slate-500">
+                        El {formatoDia.format(new Date(fila.deleted_at))} ·
+                        estaba {estado.texto.toLowerCase()}
+                    </p>
+                )}
             </td>
 
             <td className="whitespace-nowrap px-4 py-4 text-slate-500">
@@ -387,42 +414,65 @@ function FilaPublicacion({
                         Ver
                     </Link>
 
-                    {bloqueada ? (
+                    {eliminada ? (
                         <button
                             type="button"
-                            onClick={onDesbloquear}
+                            onClick={onRestaurar}
                             disabled={procesando}
-                            title="Vuelve a 'pausada': el productor decide cuándo reactivarla"
                             className={`${base} bg-white text-green-700 ring-1 ring-green-300 hover:bg-green-50`}
                         >
-                            <LockOpen
+                            <RotateCcw
                                 className="h-3.5 w-3.5"
                                 aria-hidden="true"
                             />
-                            Desbloquear
+                            Restaurar
                         </button>
                     ) : (
-                        <button
-                            type="button"
-                            onClick={onBloquear}
-                            disabled={procesando}
-                            className={`${base} bg-white text-red-700 ring-1 ring-red-300 hover:bg-red-50`}
-                        >
-                            <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                            Bloquear
-                        </button>
-                    )}
+                        <>
+                            {bloqueada ? (
+                                <button
+                                    type="button"
+                                    onClick={onDesbloquear}
+                                    disabled={procesando}
+                                    title="Vuelve a 'pausada': el productor decide cuándo reactivarla"
+                                    className={`${base} bg-white text-green-700 ring-1 ring-green-300 hover:bg-green-50`}
+                                >
+                                    <LockOpen
+                                        className="h-3.5 w-3.5"
+                                        aria-hidden="true"
+                                    />
+                                    Desbloquear
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={onBloquear}
+                                    disabled={procesando}
+                                    className={`${base} bg-white text-red-700 ring-1 ring-red-300 hover:bg-red-50`}
+                                >
+                                    <Ban
+                                        className="h-3.5 w-3.5"
+                                        aria-hidden="true"
+                                    />
+                                    Bloquear
+                                </button>
+                            )}
 
-                    <button
-                        type="button"
-                        onClick={onEliminar}
-                        disabled={procesando}
-                        aria-label={`Eliminar “${fila.titulo}”`}
-                        className={`${base} bg-red-600 text-white hover:bg-red-700`}
-                    >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Eliminar
-                    </button>
+                            <button
+                                type="button"
+                                onClick={onEliminar}
+                                disabled={procesando}
+                                aria-label={`Eliminar “${fila.titulo}”`}
+                                className={`${base} bg-red-600 text-white hover:bg-red-700`}
+                            >
+                                <Trash2
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                />
+                                Eliminar
+                            </button>
+                        </>
+                    )}
                 </div>
             </td>
         </tr>

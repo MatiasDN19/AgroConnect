@@ -24,7 +24,7 @@ class MetricasController extends Controller
             'total_usuarios' => User::count(),
             'total_publicaciones_activas' => Publicacion::where('estado', Publicacion::ESTADO_ACTIVA)->count(),
             'total_denuncias_pendientes' => Denuncia::where('estado', Denuncia::ESTADO_PENDIENTE)->count(),
-            'total_resenas' => Resena::count(),
+            'total_resenas' => Resena::whereHas('publicacion')->count(),
         ];
 
         if ($request->wantsJson()) {

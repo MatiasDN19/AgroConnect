@@ -135,6 +135,11 @@ class PublicacionController extends Controller
         $user = $request->user();
         $esDuenioOAdmin = $user && ($user->id === $publicacion->usuario_id || $user->esAdmin());
 
+        // Una publicación eliminada solo la puede revisar un admin.
+        if ($publicacion->trashed() && ! $user?->esAdmin()) {
+            abort(404);
+        }
+
         // Si la publicación está bloqueada y quien consulta no es dueño ni admin, responder 404 (KAN-249).
         if ($publicacion->estado === Publicacion::ESTADO_BLOQUEADA && ! $esDuenioOAdmin) {
             abort(404);
