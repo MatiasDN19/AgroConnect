@@ -1,0 +1,338 @@
+/* Tema de los mails de AgroConnect, a partir del de Laravel. Mismos colores que
+   "marca" en tailwind.config.js. Laravel copia estos estilos en cada etiqueta. */
+
+/* Base */
+
+body,
+body *:not(html):not(style):not(br):not(tr):not(code) {
+    box-sizing: border-box;
+    font-family: Arial, Helvetica, sans-serif;
+    position: relative;
+}
+
+body {
+    -webkit-text-size-adjust: none;
+    background-color: #E8EEF5;
+    color: #0F2540;
+    height: 100%;
+    line-height: 1.4;
+    margin: 0;
+    padding: 0;
+    width: 100% !important;
+}
+
+p,
+ul,
+ol,
+blockquote {
+    line-height: 1.4;
+    text-align: start;
+}
+
+a {
+    color: #0B6AAE;
+}
+
+a img {
+    border: none;
+}
+
+/* Typography */
+
+h1 {
+    color: #0B6AAE;
+    font-size: 24px;
+    font-weight: bold;
+    margin-top: 0;
+    text-align: start;
+}
+
+h2 {
+    font-size: 16px;
+    font-weight: bold;
+    margin-top: 0;
+    text-align: start;
+}
+
+h3 {
+    font-size: 14px;
+    font-weight: bold;
+    margin-top: 0;
+    text-align: left;
+}
+
+p {
+    font-size: 16px;
+    line-height: 1.5em;
+    margin-top: 0;
+    text-align: left;
+}
+
+p.sub {
+    font-size: 12px;
+}
+
+img {
+    max-width: 100%;
+}
+
+/* Layout */
+
+.wrapper {
+    -premailer-cellpadding: 24px 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    background-color: #E8EEF5;
+    margin: 0;
+    padding: 24px 0;
+    width: 100%;
+}
+
+.content {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+/* Header */
+
+.header {
+    padding: 0;
+}
+
+.header a {
+    color: #0F2540;
+    font-size: 24px;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.header-inner {
+    -premailer-width: 570px;
+    background-color: #ffffff;
+    border-bottom: 4px solid #F0A73C;
+    border-radius: 14px 14px 0 0;
+    margin: 0 auto;
+    width: 570px;
+}
+
+.header-cell {
+    padding: 20px 32px;
+    text-align: left;
+}
+
+.nombre-agro {
+    color: #1E88E5;
+    vertical-align: middle;
+}
+
+.nombre-connect {
+    color: #B7791F;
+    vertical-align: middle;
+}
+
+/* Logo */
+
+.logo {
+    height: 56px;
+    margin-right: 12px;
+    vertical-align: middle;
+    width: 56px;
+}
+
+/* Body */
+
+.body {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    background-color: #E8EEF5;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.inner-body {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 570px;
+    background-color: #ffffff;
+    margin: 0 auto;
+    padding: 0;
+    width: 570px;
+}
+
+.inner-body a {
+    word-break: break-all;
+}
+
+/* Subcopy */
+
+.subcopy {
+    border-top: 1px solid #e4e4e7;
+    margin-top: 25px;
+    padding-top: 25px;
+}
+
+.subcopy p {
+    color: #64748b;
+    font-size: 12px;
+}
+
+/* Footer */
+
+.footer {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 570px;
+    background-color: #0A4370;
+    border-radius: 0 0 14px 14px;
+    margin: 0 auto;
+    padding: 0;
+    text-align: center;
+    width: 570px;
+}
+
+.footer p {
+    color: #dbeafe;
+    font-size: 12px;
+    line-height: 1.8;
+    margin-bottom: 0;
+    text-align: center;
+}
+
+.footer a {
+    color: #ffffff;
+    text-decoration: underline;
+}
+
+/* Tables */
+
+.table table {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 30px auto;
+    width: 100%;
+}
+
+.table th {
+    border-bottom: 1px solid #e4e4e7;
+    margin: 0;
+    padding-bottom: 8px;
+}
+
+.table td {
+    color: #0F2540;
+    font-size: 15px;
+    line-height: 18px;
+    margin: 0;
+    padding: 10px 0;
+}
+
+.content-cell {
+    max-width: 100vw;
+    padding: 32px;
+}
+
+/* Buttons */
+
+.action {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 30px auto;
+    padding: 0;
+    text-align: center;
+    width: 100%;
+    float: unset;
+}
+
+.button {
+    -webkit-text-size-adjust: none;
+    border-radius: 12px;
+    color: #fff;
+    font-weight: bold;
+    display: inline-block;
+    overflow: hidden;
+    text-decoration: none;
+}
+
+/* Texto oscuro: el blanco sobre ámbar no llega al contraste mínimo. */
+.button-blue,
+.button-primary {
+    background-color: #F0A73C;
+    border-bottom: 14px solid #F0A73C;
+    border-left: 28px solid #F0A73C;
+    border-right: 28px solid #F0A73C;
+    border-top: 14px solid #F0A73C;
+    color: #451a03;
+}
+
+.button-green,
+.button-success {
+    background-color: #16a34a;
+    border-bottom: 8px solid #16a34a;
+    border-left: 18px solid #16a34a;
+    border-right: 18px solid #16a34a;
+    border-top: 8px solid #16a34a;
+}
+
+.button-red,
+.button-error {
+    background-color: #dc2626;
+    border-bottom: 8px solid #dc2626;
+    border-left: 18px solid #dc2626;
+    border-right: 18px solid #dc2626;
+    border-top: 8px solid #dc2626;
+}
+
+/* Panels */
+
+.panel {
+    margin: 21px 0;
+}
+
+.panel-content {
+    background-color: #E8EEF5;
+    border-radius: 10px;
+    padding: 14px 16px;
+}
+
+.panel-content p {
+    color: #0F2540;
+    font-size: 14px;
+}
+
+.panel-item {
+    padding: 0;
+}
+
+.panel-item p:last-of-type {
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+/* Código de acceso del administrador */
+
+.codigo {
+    background-color: #E8EEF5;
+    border: 2px dashed #1E88E5;
+    border-radius: 10px;
+    color: #0F2540;
+    font-size: 32px;
+    font-weight: bold;
+    letter-spacing: 8px;
+    margin: 24px 0;
+    padding: 16px;
+    text-align: center;
+}
+
+/* Utilities */
+
+.break-all {
+    word-break: break-all;
+}

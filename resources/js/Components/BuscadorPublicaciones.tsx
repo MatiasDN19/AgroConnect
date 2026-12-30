@@ -1,4 +1,5 @@
-import { irAlListado } from '@/utils/listado';
+import { ANCLA_CATALOGO, irAlListado } from '@/utils/listado';
+import { irAlAncla } from '@/utils/scroll';
 import { router, usePage } from '@inertiajs/react';
 import { Search, X } from 'lucide-react';
 import { FormEvent, forwardRef, useEffect, useState } from 'react';
@@ -28,12 +29,21 @@ const BuscadorPublicaciones = forwardRef<
     useEffect(() => setValor(qActual), [qActual]);
 
     const buscar = (q: string) => {
+        const texto = q.trim();
         if (route().current('publicaciones.index')) {
-            irAlListado({ q: q.trim() || null });
+            irAlListado(
+                { q: texto || null },
+                { bajarAResultados: texto !== '' },
+            );
         } else {
             router.get(
                 route('publicaciones.index'),
-                q.trim() ? { q: q.trim() } : {},
+                texto ? { q: texto } : {},
+                {
+                    onSuccess: () => {
+                        if (texto) irAlAncla(ANCLA_CATALOGO, { directo: true });
+                    },
+                },
             );
         }
     };

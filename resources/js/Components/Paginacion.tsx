@@ -1,4 +1,5 @@
 import { Paginado } from '@/types';
+import { irAlAncla } from '@/utils/scroll';
 import { router } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -25,12 +26,7 @@ export default function Paginacion({
             preserveState: true,
             preserveScroll: true,
             onSuccess: () => {
-                const reducir = window.matchMedia(
-                    '(prefers-reduced-motion: reduce)',
-                ).matches;
-                document
-                    .getElementById(ancla ?? '')
-                    ?.scrollIntoView({ behavior: reducir ? 'auto' : 'smooth' });
+                if (ancla) irAlAncla(ancla);
             },
         });
     };

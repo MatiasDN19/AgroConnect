@@ -13,7 +13,7 @@ import PublicacionCard, {
 import SugeridosParaVos from '@/Components/SugeridosParaVos';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Categoria, PageProps, Paginado } from '@/types';
-import { irAlListado } from '@/utils/listado';
+import { ANCLA_CATALOGO, irAlListado } from '@/utils/listado';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { SearchX, X } from 'lucide-react';
 import { CSSProperties, useEffect, useRef, useState } from 'react';
@@ -91,7 +91,10 @@ export default function Index({
                         categorias={categorias}
                         seleccionada={categoriaId}
                         onSeleccionar={(id) =>
-                            irAlListado({ categoria_id: id })
+                            irAlListado(
+                                { categoria_id: id },
+                                { bajarAResultados: id !== null },
+                            )
                         }
                     />
 
@@ -103,11 +106,12 @@ export default function Index({
 
                     <BannersInformativos usuario={usuario} />
 
-                    {/* scroll-mt: al bajar con el ancla o la paginación, que no quede pegado arriba. */}
+                    {/* scroll-mt: al bajar, descuenta el navbar fijo (4rem) y deja un
+                        poco de aire; si no, tapa el título. */}
                     <section
-                        id="catalogo"
+                        id={ANCLA_CATALOGO}
                         aria-labelledby="titulo-catalogo"
-                        className="scroll-mt-6 space-y-5"
+                        className="scroll-mt-20 space-y-5"
                     >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="space-y-2">
@@ -184,7 +188,10 @@ export default function Index({
                             </ul>
                         )}
 
-                        <Paginacion paginado={publicaciones} ancla="catalogo" />
+                        <Paginacion
+                            paginado={publicaciones}
+                            ancla={ANCLA_CATALOGO}
+                        />
                     </section>
                 </div>
             </div>
