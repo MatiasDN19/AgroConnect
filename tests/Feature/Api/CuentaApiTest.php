@@ -2,8 +2,8 @@
 
 use App\Models\Categoria;
 use App\Models\User;
+use App\Notifications\RestablecerPasswordNotification;
 use App\Notifications\VerificarEmailNotification;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 
@@ -57,7 +57,7 @@ test('olvide mi contrasena por api envia el mismo mail de recuperacion que la we
     $response->assertOk();
     expect($response->json('message'))->toBeString()->not->toBeEmpty();
 
-    Notification::assertSentTo($usuario, ResetPassword::class);
+    Notification::assertSentTo($usuario, RestablecerPasswordNotification::class);
 });
 
 test('olvide mi contrasena por api devuelve 422 si el email no existe o es invalido', function () {
