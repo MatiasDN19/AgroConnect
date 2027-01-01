@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class PublicacionService
 {
@@ -166,7 +167,8 @@ class PublicacionService
     }
 
     /**
-     * Almacena fotos nuevas asociadas a una publicación preservando el orden.
+     * Almacena fotos nuevas asociadas a una publicación preservando el orden. Las guarda
+     * sin la ubicación ni los demás datos ocultos que agregan las cámaras.
      *
      * @param  array<int, UploadedFile>  $fotos
      */
@@ -179,7 +181,8 @@ class PublicacionService
                 continue;
             }
 
-            $ruta = $archivo->store("publicaciones/{$publicacion->id}", 'public');
+            $ruta = "publicaciones/{$publicacion->id}/{$archivo->hashName()}";
+            Storage::disk('public')->put($ruta, LimpiadorFotos::limpiar($archivo->getContent()));
             $publicacion->fotos()->create([
                 'ruta' => $ruta,
                 'orden' => $orden++,
