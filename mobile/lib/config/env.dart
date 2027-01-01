@@ -1,7 +1,7 @@
 /// Configuración que cambia según dónde corre la app (desarrollo, producción).
 ///
 /// Los valores se pasan al compilar, sin tocar el código:
-///   flutter run --dart-define=API_URL=https://agroconnect.com.ar/api
+///   flutter run --dart-define=API_URL=https://agroconecctapp.com.ar/api
 ///
 /// Por defecto apunta al Laravel local. Con el celular por USB, `localhost`
 /// sería el propio celular: por eso se usa `adb reverse tcp:8000 tcp:80`, que
