@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
 
+import '../utils/limpiar_foto.dart';
+
 /// Una foto elegida en el celular, todavía sin subir.
 class FotoNueva {
   const FotoNueva({required this.nombre, required this.bytes});
@@ -15,6 +17,8 @@ class FotoNueva {
 /// Las achica al elegirlas, como la web: 1600 px de lado como máximo. Una
 /// foto de 5 MB queda en unos cientos de KB, se sube rápido con poca señal y
 /// entra en el límite del servidor.
+///
+/// También les quita la ubicación y los demás datos ocultos de la cámara.
 ///
 /// No pide permisos: la galería la abre Android y devuelve solo las fotos
 /// elegidas, y la foto la saca la app de cámara del celular.
@@ -53,6 +57,8 @@ class SelectorFotos {
     imageQuality: _calidad,
   );
 
-  Future<FotoNueva> _leer(XFile foto) async =>
-      FotoNueva(nombre: foto.name, bytes: await foto.readAsBytes());
+  Future<FotoNueva> _leer(XFile foto) async => FotoNueva(
+    nombre: foto.name,
+    bytes: limpiarFoto(await foto.readAsBytes()),
+  );
 }
