@@ -48,7 +48,7 @@ class ExportacionController extends Controller
                         $user->email,
                         $user->telefono ?? '',
                         $user->numero_socio ?? '',
-                        $user->updated_at?->format('d/m/Y H:i') ?? '',
+                        $user->socio_validado_at?->format('d/m/Y H:i') ?? '',
                     ], ';');
                 });
 

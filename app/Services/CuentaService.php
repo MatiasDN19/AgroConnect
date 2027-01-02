@@ -74,6 +74,13 @@ class CuentaService
                     'detalle' => ['titulo' => $auditoria->detalle['titulo'] ?? null],
                 ]));
 
+            // El motivo de un rechazo de socio habla de la persona que se va.
+            Auditoria::query()
+                ->whereIn('accion', ['rechazar_socio', 'quitar_socio'])
+                ->where('auditable_type', $user->getMorphClass())
+                ->where('auditable_id', $user->id)
+                ->update(['detalle' => null]);
+
             Auditoria::where('admin_id', $user->id)->update(['admin_id' => null, 'ip' => null]);
 
             $user->delete();

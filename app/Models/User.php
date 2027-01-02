@@ -14,8 +14,10 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password', 'rol', 'rol_pendiente', 'telefono', 'localidad', 'lat', 'lng', 'numero_socio', 'socio_validado', 'inhabilitado', 'fcm_token', 'notificar_por_mail'])]
-#[Hidden(['password', 'remember_token'])]
+#[Fillable(['name', 'email', 'password', 'rol', 'rol_pendiente', 'telefono', 'localidad', 'lat', 'lng', 'numero_socio', 'socio_validado', 'socio_solicitado_at', 'socio_validado_at', 'socio_rechazado_at', 'socio_numero_rechazado', 'socio_motivo_rechazo', 'inhabilitado', 'fcm_token', 'notificar_por_mail'])]
+// Los datos de la revisión de socio van ocultos: solo los ven el dueño y los
+// administradores, y cada pantalla los manda aparte.
+#[Hidden(['password', 'remember_token', 'socio_solicitado_at', 'socio_validado_at', 'socio_rechazado_at', 'socio_numero_rechazado', 'socio_motivo_rechazo'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
@@ -26,6 +28,12 @@ class User extends Authenticatable implements MustVerifyEmail
     public const ROL_COMPRADOR = 'comprador';
 
     public const ROL_ADMIN = 'admin';
+
+    private const SIN_RECHAZO = [
+        'socio_rechazado_at' => null,
+        'socio_numero_rechazado' => null,
+        'socio_motivo_rechazo' => null,
+    ];
 
     /**
      * The model's default values for attributes.
@@ -50,6 +58,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'lng' => 'decimal:7',
             'rol_pendiente' => 'boolean',
             'socio_validado' => 'boolean',
+            'socio_solicitado_at' => 'datetime',
+            'socio_validado_at' => 'datetime',
+            'socio_rechazado_at' => 'datetime',
             'inhabilitado' => 'boolean',
             'notificar_por_mail' => 'boolean',
         ];
@@ -126,11 +137,54 @@ class User extends Authenticatable implements MustVerifyEmail
         $this->fill([
             'numero_socio' => $numeroSocio,
             'socio_validado' => false,
+            'socio_solicitado_at' => now(),
+            'socio_validado_at' => null,
+            ...self::SIN_RECHAZO,
         ]);
 
         $this->save();
 
         return $this;
+    }
+
+    /**
+     * Valida al socio. Si la solicitud estaba rechazada, recupera el número.
+     * Devuelve false si no hay nada para validar.
+     */
+    public function validarSocio(): bool
+    {
+        $numero = $this->numero_socio ?? $this->socio_numero_rechazado;
+
+        if ($numero === null || $this->esSocioValidado()) {
+            return false;
+        }
+
+        return $this->update([
+            'numero_socio' => $numero,
+            'socio_validado' => true,
+            'socio_validado_at' => now(),
+            ...self::SIN_RECHAZO,
+        ]);
+    }
+
+    /**
+     * Rechaza la solicitud o quita la validación. El número pasa a
+     * socio_numero_rechazado. Devuelve false si no hay nada para rechazar.
+     */
+    public function rechazarSocio(string $motivo): bool
+    {
+        if ($this->numero_socio === null) {
+            return false;
+        }
+
+        return $this->update([
+            'numero_socio' => null,
+            'socio_validado' => false,
+            'socio_validado_at' => null,
+            'socio_rechazado_at' => now(),
+            'socio_numero_rechazado' => $this->numero_socio,
+            'socio_motivo_rechazo' => $motivo,
+        ]);
     }
 
     /**

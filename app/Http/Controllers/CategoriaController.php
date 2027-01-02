@@ -36,7 +36,7 @@ class CategoriaController extends Controller
      */
     public function index(): Response
     {
-        return Inertia::render('Categorias/Index', [
+        return Inertia::render('Admin/Categorias/Index', [
             'categorias' => Categoria::withCount('publicaciones')->orderBy('nombre')->get(),
         ]);
     }
