@@ -44,6 +44,14 @@ Route::get('/terminos', function () {
 // El link que pide Google Play: la misma página, en la sección de privacidad.
 Route::redirect('/privacidad', '/terminos#privacidad')->name('privacidad');
 
+// Detalle de una publicación: también se ve sin cuenta, con menos datos (KAN-321).
+// whereNumber: si no, "crear" o "mapa" entrarían acá.
+Route::get('/publicaciones/{publicacion}', [PublicacionController::class, 'show'])
+    ->whereNumber('publicacion')
+    ->withTrashed() // solo la ve un admin: lo controla el controller
+    ->can('view', 'publicacion')
+    ->name('publicaciones.show');
+
 Route::middleware('auth')->group(function () {
     Route::get('/categorias/disponibles', [CategoriaController::class, 'listado'])->name('categorias.disponibles');
     Route::get('/categorias/{categoria}/precio-sugerido', [PublicacionController::class, 'precioSugerido'])->name('categorias.precio-sugerido');
@@ -76,11 +84,6 @@ Route::middleware('auth')->group(function () {
             ->middleware('throttle:envios')
             ->name('solicitudes-compra.store');
     });
-
-    Route::get('/publicaciones/{publicacion}', [PublicacionController::class, 'show'])
-        ->withTrashed() // solo la ve un admin: lo controla el controller
-        ->can('view', 'publicacion')
-        ->name('publicaciones.show');
 
     Route::get('/favoritos', [FavoritoController::class, 'index'])->name('favoritos.index');
     Route::post('/publicaciones/{publicacion}/favorito', [FavoritoController::class, 'store'])->name('favoritos.store');

@@ -1,8 +1,7 @@
+import { BotonGuardar, BotonSecundario } from '@/Components/Formulario';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import Modal from '@/Components/Modal';
-import PrimaryButton from '@/Components/PrimaryButton';
-import SecondaryButton from '@/Components/SecondaryButton';
 import { Publicacion } from '@/types';
 import { formatearPrecio } from '@/utils/formato';
 import { useForm } from '@inertiajs/react';
@@ -62,6 +61,13 @@ const AVISO_ESTADO: Record<
     },
 };
 
+export function sePuedeSolicitar(
+    disponible: boolean,
+    miSolicitud: MiSolicitud | null,
+): boolean {
+    return disponible && miSolicitud?.estado !== 'pendiente';
+}
+
 // Botón "Solicitar compra" + modal con la cantidad y el mensaje opcional (KAN-116/252).
 // POST /publicaciones/{id}/solicitudes-compra. Si el usuario ya solicitó, muestra en qué
 // quedó su última solicitud; con una pendiente no deja mandar otra (el backend tampoco).
@@ -71,6 +77,9 @@ export default function SolicitarCompra({
     publicacion,
     miSolicitud,
     disponible,
+    abierto,
+    setAbierto,
+    claseBoton = '',
 }: {
     publicacion: Pick<
         Publicacion,
@@ -79,9 +88,11 @@ export default function SolicitarCompra({
     miSolicitud: MiSolicitud | null;
     // false si la publicación está pausada o vendida: se ve el estado, pero no se puede pedir.
     disponible: boolean;
+    // El formulario también se abre desde la barra fija del celu (KAN-321).
+    abierto: boolean;
+    setAbierto: (abierto: boolean) => void;
+    claseBoton?: string;
 }) {
-    const [abierto, setAbierto] = useState(false);
-
     const { data, setData, post, processing, errors, reset, clearErrors } =
         useForm({ cantidad: 1, mensaje: '' });
 
@@ -110,14 +121,14 @@ export default function SolicitarCompra({
 
     const aviso = miSolicitud ? AVISO_ESTADO[miSolicitud.estado] : null;
     // Con una pendiente se espera la respuesta; en los demás estados se puede pedir de nuevo.
-    const puedeSolicitar = disponible && miSolicitud?.estado !== 'pendiente';
+    const puedeSolicitar = sePuedeSolicitar(disponible, miSolicitud);
 
     return (
         <div className="space-y-3">
             {miSolicitud && aviso && (
                 <div
                     role="status"
-                    className={`flex gap-2.5 rounded-md p-3 text-sm ${aviso.clases}`}
+                    className={`flex gap-2.5 rounded-xl p-3 text-sm ${aviso.clases}`}
                 >
                     <aviso.Icono
                         className="mt-0.5 h-4 w-4 shrink-0"
@@ -138,13 +149,14 @@ export default function SolicitarCompra({
             )}
 
             {puedeSolicitar && (
-                <PrimaryButton
+                <BotonGuardar
+                    type="button"
                     onClick={() => setAbierto(true)}
-                    className="w-full justify-center gap-2"
+                    className={`inline-flex w-full items-center justify-center gap-2 ${claseBoton}`}
                 >
                     <ShoppingCart className="h-4 w-4" aria-hidden="true" />
                     {miSolicitud ? 'Hacer otra solicitud' : 'Solicitar compra'}
-                </PrimaryButton>
+                </BotonGuardar>
             )}
 
             <Modal show={abierto} onClose={cerrar}>
@@ -237,12 +249,12 @@ export default function SolicitarCompra({
                     )}
 
                     <div className="flex justify-end gap-3">
-                        <SecondaryButton onClick={cerrar}>
+                        <BotonSecundario onClick={cerrar}>
                             Cancelar
-                        </SecondaryButton>
-                        <PrimaryButton disabled={processing}>
+                        </BotonSecundario>
+                        <BotonGuardar disabled={processing}>
                             Enviar solicitud
-                        </PrimaryButton>
+                        </BotonGuardar>
                     </div>
                 </form>
             </Modal>

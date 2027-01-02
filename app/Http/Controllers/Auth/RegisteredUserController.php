@@ -42,6 +42,7 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
 
-        return redirect(route('publicaciones.index', absolute: false));
+        // Si llegó desde una publicación compartida, vuelve a esa.
+        return redirect()->intended(route('publicaciones.index', absolute: false));
     }
 }

@@ -16,9 +16,9 @@ class PublicacionPolicy
     }
 
     /**
-     * El detalle de una publicación es público para cualquier usuario autenticado.
+     * El detalle es público. El controller decide qué se muestra según quién mira.
      */
-    public function view(User $user, Publicacion $publicacion): bool
+    public function view(?User $user, Publicacion $publicacion): bool
     {
         return true;
     }

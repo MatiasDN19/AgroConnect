@@ -22,7 +22,7 @@ Cada noche se generan dos archivos:
 
 En Drive tienen además la terminación `.bin` y **no se pueden abrir directamente**, porque están cifrados.
 
-Los 14 días no son casuales: es el plazo que prometen los términos (punto 5.2.1) y la página de eliminar cuenta. Por eso Drive borra las copias sin pasar por la papelera. Si se cambia el plazo, hay que cambiarlo en los tres lugares.
+Los 14 días no son casuales: es el plazo que prometen los términos (punto 5.2.2) y la página de eliminar cuenta. Por eso Drive borra las copias sin pasar por la papelera. Si se cambia el plazo, hay que cambiarlo en los tres lugares.
 
 **No entran en el backup:**
 

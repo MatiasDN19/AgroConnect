@@ -418,6 +418,29 @@ class PublicacionService
     }
 
     /**
+     * Otras publicaciones activas del mismo productor, para el pie del detalle.
+     *
+     * @return Collection<int, Publicacion>
+     */
+    public function masDelProductor(Publicacion $publicacion): Collection
+    {
+        return Publicacion::query()
+            ->where('usuario_id', $publicacion->usuario_id)
+            ->whereKeyNot($publicacion->id)
+            ->where('estado', Publicacion::ESTADO_ACTIVA)
+            ->with([
+                'categoria:id,nombre',
+                'usuario:id,name,socio_validado',
+                'fotos' => fn ($q) => $q->orderBy('orden')->limit(1),
+            ])
+            ->withAvg('resenas as puntuacion_promedio', 'puntuacion')
+            ->latest('created_at')
+            ->latest('id')
+            ->limit(10)
+            ->get();
+    }
+
+    /**
      * Publicaciones sugeridas para el usuario autenticado basadas en su historial
      * (categorías de favoritos o reseñas), priorizando socios validados del Consorcio.
      */

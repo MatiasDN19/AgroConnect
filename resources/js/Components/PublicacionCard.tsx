@@ -69,7 +69,7 @@ export default function PublicacionCard({
 
             <div className="flex flex-1 flex-col gap-3 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="w-fit rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700">
+                    <span className="w-fit rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-marca-azul-profundo">
                         {publicacion.categoria.nombre}
                     </span>
                     {distancia !== null && (
