@@ -46,7 +46,7 @@ test('el administrador puede ver el listado de categorías', function () {
 
     $response->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('Categorias/Index')
+            ->component('Admin/Categorias/Index')
             ->has('categorias', 1)
             ->where('categorias.0.id', $categoria->id)
             ->where('categorias.0.nombre', 'Verduras')

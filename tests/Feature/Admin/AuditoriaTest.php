@@ -122,9 +122,11 @@ test('validar o rechazar socio registra una auditoría', function () {
         'auditable_id' => $usuario->id,
     ]);
 
-    // Rechazar
+    // Rechazar (otra solicitud: a un socio ya validado se le quita la validación)
+    $usuario = User::factory()->create(['numero_socio' => '67890', 'socio_validado' => false]);
+
     $this->actingAs($admin)
-        ->patch(route('admin.socios.rechazar', $usuario))
+        ->patch(route('admin.socios.rechazar', $usuario), ['motivo' => 'No figura en el padrón.'])
         ->assertRedirect();
 
     $this->assertDatabaseHas('auditorias', [

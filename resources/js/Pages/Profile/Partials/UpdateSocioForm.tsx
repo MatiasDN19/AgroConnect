@@ -7,31 +7,40 @@ import {
     CLASES_CAMPO,
 } from '@/Components/Formulario';
 import SocioBadge from '@/Components/SocioBadge';
+import { PageProps } from '@/types';
 import { useForm, usePage } from '@inertiajs/react';
-import { BadgeCheck, Clock } from 'lucide-react';
+import { BadgeCheck, CircleX, Clock } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 
-type EstadoSocio = 'sin_solicitar' | 'pendiente' | 'validado';
+type EstadoSocio = 'sin_solicitar' | 'pendiente' | 'validado' | 'rechazado';
 
 // Socio del Consorcio (KAN-130): el productor carga su número de socio y
 // el admin lo valida desde el panel. Ojo: el backend resetea la validación
 // cada vez que se guarda (aunque el número sea el mismo), por eso cuando ya
 // está validado el campo queda bloqueado hasta que toque "Cambiar número".
 export default function UpdateSocioForm() {
-    const user = usePage().props.auth.user;
+    const { auth, socio_rechazo: rechazo } = usePage<
+        PageProps<{
+            socio_rechazo: { numero: string; motivo: string } | null;
+        }>
+    >().props;
+    const user = auth.user;
 
-    const estado: EstadoSocio = !user.numero_socio
-        ? 'sin_solicitar'
-        : user.socio_validado
-          ? 'validado'
-          : 'pendiente';
+    const estado: EstadoSocio = rechazo
+        ? 'rechazado'
+        : !user.numero_socio
+          ? 'sin_solicitar'
+          : user.socio_validado
+            ? 'validado'
+            : 'pendiente';
 
     const [editando, setEditando] = useState(false);
     const bloqueado = estado === 'validado' && !editando;
 
     const { data, setData, patch, errors, processing, reset, clearErrors } =
         useForm({
-            numero_socio: user.numero_socio ?? '',
+            // Si lo rechazaron, arranca con ese número para poder corregirlo.
+            numero_socio: user.numero_socio ?? rechazo?.numero ?? '',
         });
 
     const submit: FormEventHandler = (e) => {
@@ -43,7 +52,7 @@ export default function UpdateSocioForm() {
                 setEditando(false);
                 avisar(
                     'exito',
-                    'Enviamos tu número de socio. Te avisamos cuando lo validen.',
+                    'Enviamos tu número de socio. Vas a ver el resultado acá, en tu perfil.',
                 );
             },
         });
@@ -63,6 +72,18 @@ export default function UpdateSocioForm() {
             extra={<ChipEstado estado={estado} />}
         >
             <form onSubmit={submit} className="space-y-4">
+                {rechazo && (
+                    <div className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
+                        <p className="font-semibold">
+                            El Consorcio no validó tu número
+                        </p>
+                        <p className="mt-1 break-words">{rechazo.motivo}</p>
+                        <p className="mt-2">
+                            Si hay un error, corregilo y volvé a enviarlo.
+                        </p>
+                    </div>
+                )}
+
                 <Campo
                     id="numero_socio"
                     etiqueta="Número de socio"
@@ -106,7 +127,8 @@ export default function UpdateSocioForm() {
                                 </BotonSecundario>
                             )}
                             <BotonGuardar disabled={processing}>
-                                {estado === 'sin_solicitar'
+                                {estado === 'sin_solicitar' ||
+                                estado === 'rechazado'
                                     ? 'Solicitar validación'
                                     : 'Guardar número'}
                             </BotonGuardar>
@@ -129,6 +151,15 @@ function ChipEstado({ estado }: { estado: EstadoSocio }) {
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
                 <Clock className="h-4 w-4" aria-hidden="true" />
                 Pendiente de validación
+            </span>
+        );
+    }
+
+    if (estado === 'rechazado') {
+        return (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
+                <CircleX className="h-4 w-4" aria-hidden="true" />
+                No validado
             </span>
         );
     }

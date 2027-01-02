@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\Auditoria;
 use App\Models\Publicacion;
 use App\Models\User;
+use App\Services\CuentaService;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('los invitados no autenticados no pueden actualizar su numero de socio', function () {
@@ -115,9 +117,11 @@ test('un admin puede ver el listado de solicitudes de socio pendientes', functio
     $response->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Admin/Socios/Index')
-            ->has('solicitudes', 1)
-            ->where('solicitudes.0.id', $pendiente->id)
-            ->where('solicitudes.0.numero_socio', 'SOCIO-PENDIENTE')
+            ->has('socios.data', 1)
+            ->where('socios.data.0.id', $pendiente->id)
+            ->where('socios.data.0.numero', 'SOCIO-PENDIENTE')
+            ->where('estado_actual', 'pendientes')
+            ->where('totales', ['pendientes' => 1, 'validados' => 1, 'rechazados' => 0])
         );
 });
 
@@ -136,7 +140,7 @@ test('un admin puede aceptar una solicitud de socio', function () {
     $response
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('admin.socios.index'))
-        ->assertSessionHas('success', 'Solicitud de socio aceptada exitosamente.');
+        ->assertSessionHas('success', "Validaste a {$usuario->name} como socio.");
 
     $usuario->refresh();
 
@@ -161,12 +165,12 @@ test('un admin puede rechazar una solicitud de socio', function () {
     $response = $this
         ->actingAs($admin)
         ->from(route('admin.socios.index'))
-        ->post(route('admin.socios.rechazar', $usuario));
+        ->post(route('admin.socios.rechazar', $usuario), ['motivo' => 'El número no figura en el padrón.']);
 
     $response
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('admin.socios.index'))
-        ->assertSessionHas('success', 'Solicitud de socio rechazada exitosamente.');
+        ->assertSessionHas('success', "Rechazaste la solicitud de {$usuario->name}.");
 
     $usuario->refresh();
 
@@ -323,4 +327,122 @@ test('el listado y detalle de publicaciones incluyen socio_validado del producto
         ->where('publicacion.usuario.socio_validado', false)
         ->missing('publicacion.usuario.numero_socio')
     );
+});
+
+test('al rechazar se guardan el numero, el motivo y la fecha, y queda en la actividad', function () {
+    $admin = User::factory()->admin()->create();
+    $usuario = User::factory()->create(['numero_socio' => '123', 'socio_validado' => false]);
+
+    $this->actingAs($admin)
+        ->post(route('admin.socios.rechazar', $usuario), ['motivo' => 'No figura en el padrón.']);
+
+    $usuario->refresh();
+    expect($usuario->socio_numero_rechazado)->toBe('123')
+        ->and($usuario->socio_motivo_rechazo)->toBe('No figura en el padrón.')
+        ->and($usuario->socio_rechazado_at)->not->toBeNull();
+
+    $registro = Auditoria::sole();
+    expect($registro->accion)->toBe('rechazar_socio')
+        ->and($registro->detalle)->toBe(['motivo' => 'No figura en el padrón.']);
+
+    $this->get(route('admin.socios.index', ['estado' => 'rechazados']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('socios.data', 1)
+            ->where('socios.data.0.numero', '123')
+            ->where('socios.data.0.motivo', 'No figura en el padrón.')
+            ->where('totales.rechazados', 1)
+        );
+});
+
+test('el motivo del rechazo es obligatorio y no puede superar los 300 caracteres', function (?string $motivo) {
+    $usuario = User::factory()->create(['numero_socio' => '123', 'socio_validado' => false]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.socios.rechazar', $usuario), ['motivo' => $motivo])
+        ->assertSessionHasErrors('motivo');
+
+    expect($usuario->refresh()->numero_socio)->toBe('123');
+})->with([null, '   ', str_repeat('a', 301)]);
+
+test('un admin puede quitarle la validacion a un socio', function () {
+    $usuario = User::factory()->create(['numero_socio' => '123', 'socio_validado' => true]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.socios.rechazar', $usuario), ['motivo' => 'Se dio de baja.'])
+        ->assertSessionHas('success', "{$usuario->name} ya no figura como socio.");
+
+    expect($usuario->refresh()->esSocioValidado())->toBeFalse()
+        ->and($usuario->socio_numero_rechazado)->toBe('123')
+        ->and(Auditoria::sole()->accion)->toBe('quitar_socio');
+});
+
+test('un admin puede validar una solicitud rechazada por error', function () {
+    $usuario = User::factory()->create(['numero_socio' => '123', 'socio_validado' => false]);
+    $usuario->rechazarSocio('Error.');
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.socios.aceptar', $usuario))
+        ->assertSessionHas('success');
+
+    $usuario->refresh();
+    expect($usuario->esSocioValidado())->toBeTrue()
+        ->and($usuario->numero_socio)->toBe('123')
+        ->and($usuario->socio_validado_at)->not->toBeNull()
+        ->and($usuario->socio_rechazado_at)->toBeNull()
+        ->and($usuario->socio_motivo_rechazo)->toBeNull();
+});
+
+test('no se puede validar ni rechazar a quien no cargo un numero', function () {
+    $usuario = User::factory()->create(['numero_socio' => null, 'socio_validado' => false]);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $this->post(route('admin.socios.aceptar', $usuario))->assertSessionHas('error');
+    $this->post(route('admin.socios.rechazar', $usuario), ['motivo' => 'x'])->assertSessionHas('error');
+
+    expect($usuario->refresh()->esSocioValidado())->toBeFalse()
+        ->and($usuario->socio_rechazado_at)->toBeNull()
+        ->and(Auditoria::count())->toBe(0);
+});
+
+test('el buscador de socios filtra por nombre, email y numero dentro de la pestaña', function (string $busqueda) {
+    $buscado = User::factory()->create(['name' => 'Ramona Díaz', 'email' => 'ramona@example.com', 'numero_socio' => 'LN-77', 'socio_validado' => true]);
+    User::factory()->create(['name' => 'Otro', 'email' => 'otro@example.com', 'numero_socio' => 'LN-10', 'socio_validado' => true]);
+    User::factory()->create(['name' => 'Ramona Pendiente', 'email' => 'ramona2@example.com', 'numero_socio' => 'LN-771', 'socio_validado' => false]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.socios.index', ['estado' => 'validados', 'q' => $busqueda]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('socios.data', 1)
+            ->where('socios.data.0.id', $buscado->id)
+            ->where('totales.validados', 2)
+        );
+})->with(['Ramona', 'ramona@', 'LN-77']);
+
+test('el productor ve el motivo en su perfil y desaparece al volver a enviar el numero', function () {
+    $usuario = User::factory()->create(['numero_socio' => '123', 'socio_validado' => false]);
+    $usuario->rechazarSocio('Revisá el número.');
+
+    $this->actingAs($usuario)->get(route('profile.edit'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('socio_rechazo', ['numero' => '123', 'motivo' => 'Revisá el número.'])
+            // Lo que se comparte en todas las páginas no lo lleva.
+            ->missing('auth.user.socio_motivo_rechazo')
+        );
+
+    $this->patch(route('profile.socio.update'), ['numero_socio' => '124']);
+
+    $this->get(route('profile.edit'))
+        ->assertInertia(fn (Assert $page) => $page->where('socio_rechazo', null));
+    expect($usuario->refresh()->socio_solicitado_at)->not->toBeNull();
+});
+
+test('al eliminar la cuenta no queda el motivo del rechazo en la actividad', function () {
+    $usuario = User::factory()->create(['numero_socio' => '123', 'socio_validado' => false]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.socios.rechazar', $usuario), ['motivo' => 'No figura en el padrón.']);
+
+    app(CuentaService::class)->eliminarCuenta($usuario->refresh());
+
+    expect(Auditoria::sole()->detalle)->toBeNull();
 });

@@ -57,6 +57,9 @@ const ROLES: Record<string, string> = {
 
 const rol = (valor: unknown) => ROLES[String(valor)] ?? String(valor);
 
+const motivo = (a: Actividad) =>
+    a.detalle?.motivo ? `Motivo: ${a.detalle.motivo}` : null;
+
 // Cada acción que registra el backend (Auditoria::registrar): cómo se llama en
 // el filtro, su ícono y cómo se cuenta. "quien" ya viene en negrita.
 const ACCIONES: Record<
@@ -81,14 +84,21 @@ const ACCIONES: Record<
         Icono: UserX,
         color: 'bg-red-100 text-red-700',
         frase: (quien) => <>rechazó la solicitud de socio de {quien}</>,
+        detalle: motivo,
+    },
+    quitar_socio: {
+        filtro: 'Validaciones quitadas',
+        Icono: UserMinus,
+        color: 'bg-red-100 text-red-700',
+        frase: (quien) => <>le quitó la validación de socio a {quien}</>,
+        detalle: motivo,
     },
     bloquear_publicacion: {
         filtro: 'Publicaciones bloqueadas',
         Icono: Ban,
         color: 'bg-red-100 text-red-700',
         frase: (quien) => <>bloqueó la publicación {quien}</>,
-        detalle: (a) =>
-            a.detalle?.motivo ? `Motivo: ${a.detalle.motivo}` : null,
+        detalle: motivo,
     },
     desbloquear_publicacion: {
         filtro: 'Publicaciones desbloqueadas',

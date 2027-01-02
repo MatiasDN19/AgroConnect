@@ -21,10 +21,16 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
+        $user = $request->user();
+
         return Inertia::render('Profile/Edit', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+            'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
-            'socio_validado' => (bool) $request->user()->socio_validado,
+            'socio_validado' => (bool) $user->socio_validado,
+            'socio_rechazo' => $user->socio_rechazado_at ? [
+                'numero' => $user->socio_numero_rechazado,
+                'motivo' => $user->socio_motivo_rechazo,
+            ] : null,
         ]);
     }
 
