@@ -129,11 +129,11 @@ export default function CampoFotos({
             <div className="flex items-baseline justify-between gap-4">
                 <span
                     id="fotos-etiqueta"
-                    className="block text-sm font-medium text-gray-700"
+                    className="block text-sm font-medium text-slate-700"
                 >
-                    Fotos (opcional)
+                    {total === 0 ? 'Todavía no hay fotos' : 'Tus fotos'}
                 </span>
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-slate-500">
                     {total} de {maximo}
                 </span>
             </div>
@@ -150,7 +150,7 @@ export default function CampoFotos({
                         return (
                             <li
                                 key={`existente-${foto.id}`}
-                                className="relative aspect-square overflow-hidden rounded-lg bg-gray-100 ring-1 ring-gray-200"
+                                className="relative aspect-square overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200"
                             >
                                 <img
                                     src={foto.url}
@@ -159,7 +159,7 @@ export default function CampoFotos({
                                 />
                                 {esPortada && <EtiquetaPortada />}
                                 {seQuita && (
-                                    <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-xs font-semibold text-gray-700">
+                                    <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-xs font-semibold text-slate-700">
                                         Se va a quitar
                                     </span>
                                 )}
@@ -191,7 +191,7 @@ export default function CampoFotos({
                         return (
                             <li
                                 key={previas[i]}
-                                className="relative aspect-square overflow-hidden rounded-lg bg-gray-100 ring-2 ring-indigo-200"
+                                className="relative aspect-square overflow-hidden rounded-lg bg-slate-100 ring-2 ring-sky-200"
                             >
                                 <img
                                     src={previas[i]}
@@ -201,7 +201,7 @@ export default function CampoFotos({
                                 {esPortada ? (
                                     <EtiquetaPortada />
                                 ) : (
-                                    <span className="absolute left-1 top-1 rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                                    <span className="absolute left-1 top-1 rounded bg-marca-azul-profundo px-1.5 py-0.5 text-[10px] font-semibold text-white">
                                         Nueva
                                     </span>
                                 )}
@@ -255,14 +255,14 @@ export default function CampoFotos({
                     }}
                     onDragLeave={() => setArrastrando(false)}
                     onDrop={soltar}
-                    className={`mt-3 flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-6 text-center transition ${
+                    className={`mt-3 flex flex-col items-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition ${
                         arrastrando
-                            ? 'border-indigo-400 bg-indigo-50'
-                            : 'border-gray-300'
+                            ? 'border-marca-azul bg-sky-50'
+                            : 'border-slate-300'
                     }`}
                 >
                     <ImagePlus
-                        className="h-8 w-8 text-gray-400"
+                        className="h-8 w-8 text-slate-400"
                         aria-hidden="true"
                     />
                     <button
@@ -270,11 +270,11 @@ export default function CampoFotos({
                         onClick={() => input.current?.click()}
                         disabled={procesando}
                         aria-describedby="fotos-ayuda"
-                        className="rounded-md bg-white px-3 py-1.5 text-sm font-semibold text-indigo-700 ring-1 ring-indigo-200 transition hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-60"
+                        className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-marca-azul-profundo ring-1 ring-slate-300 transition hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul disabled:opacity-60"
                     >
                         {procesando ? 'Preparando fotos…' : 'Elegir fotos'}
                     </button>
-                    <p id="fotos-ayuda" className="text-xs text-gray-500">
+                    <p id="fotos-ayuda" className="text-xs text-slate-500">
                         o arrastralas acá. JPG, PNG o WebP · hasta{' '}
                         {lugares === maximo
                             ? `${maximo} ${maximo === 1 ? 'foto' : 'fotos'}`
@@ -299,7 +299,7 @@ export default function CampoFotos({
             )}
 
             {existentes.length > 0 && nuevas.length > 0 && !portadaEsNueva && (
-                <p className="mt-2 text-xs text-gray-500">
+                <p className="mt-2 text-xs text-slate-500">
                     Las fotos nuevas se agregan después de las que ya tenía la
                     publicación. Para usar una nueva como portada, quitá las
                     anteriores.
@@ -345,7 +345,7 @@ function BotonMiniatura({
             onClick={onClick}
             aria-label={etiqueta}
             title={etiqueta}
-            className="rounded-md bg-white/90 p-1.5 text-gray-700 shadow-sm transition hover:bg-white hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            className="rounded-md bg-white/90 p-1.5 text-slate-700 shadow-sm transition hover:bg-white hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-marca-azul"
         >
             {children}
         </button>

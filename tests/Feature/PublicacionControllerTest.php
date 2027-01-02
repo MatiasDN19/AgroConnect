@@ -235,6 +235,22 @@ test('el productor dueño puede editar su publicación', function () {
     ]);
 });
 
+test('la pantalla de editar manda al productor dueño para la vista previa, sin sus datos de contacto', function () {
+    $admin = User::factory()->create(['rol' => User::ROL_ADMIN]);
+    $productor = User::factory()->create(['rol' => User::ROL_PRODUCTOR, 'name' => 'Ramona Díaz']);
+    $publicacion = Publicacion::factory()->create(['usuario_id' => $productor->id]);
+
+    $this->actingAs($admin)
+        ->get(route('publicaciones.edit', $publicacion))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Publicaciones/Edit')
+            ->where('publicacion.usuario.name', 'Ramona Díaz')
+            ->missing('publicacion.usuario.telefono')
+            ->missing('publicacion.usuario.email')
+        );
+});
+
 test('otro productor no puede editar una publicación ajena', function () {
     $dueno = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
     $otroProductor = User::factory()->create(['rol' => User::ROL_PRODUCTOR]);
