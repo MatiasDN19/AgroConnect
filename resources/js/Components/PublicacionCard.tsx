@@ -29,11 +29,14 @@ export type PublicacionResumen = Pick<
 export default function PublicacionCard({
     publicacion,
     enlaceProductor = true,
+    muestra = false,
 }: {
     publicacion: PublicacionResumen;
     // En el perfil público del productor va en false: sería un link a la
     // misma página (KAN-262).
     enlaceProductor?: boolean;
+    // Vista previa al publicar (KAN-320): se ve igual, pero sin links.
+    muestra?: boolean;
 }) {
     const promedio =
         publicacion.puntuacion_promedio == null
@@ -85,12 +88,16 @@ export default function PublicacionCard({
                 </div>
 
                 <h3 className="line-clamp-2 text-lg font-semibold text-gray-900">
-                    <Link
-                        href={route('publicaciones.show', publicacion.id)}
-                        className="after:absolute after:inset-0 after:content-[''] focus:outline-none"
-                    >
-                        {publicacion.titulo}
-                    </Link>
+                    {muestra ? (
+                        publicacion.titulo
+                    ) : (
+                        <Link
+                            href={route('publicaciones.show', publicacion.id)}
+                            className="after:absolute after:inset-0 after:content-[''] focus:outline-none"
+                        >
+                            {publicacion.titulo}
+                        </Link>
+                    )}
                 </h3>
 
                 <p className="text-gray-900">
@@ -106,7 +113,7 @@ export default function PublicacionCard({
                 <div className="mt-auto flex items-center justify-between gap-2 border-t border-gray-100 pt-3 text-sm">
                     {/* min-w-0 deja que el nombre se corte con "…" y la insignia nunca se esconda */}
                     <span className="flex min-w-0 items-center gap-1.5">
-                        {enlaceProductor ? (
+                        {enlaceProductor && !muestra ? (
                             <Link
                                 href={route(
                                     'productores.show',

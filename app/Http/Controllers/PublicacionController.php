@@ -234,6 +234,8 @@ class PublicacionController extends Controller
                     'id', 'categoria_id', 'titulo', 'descripcion', 'precio', 'unidad', 'stock',
                 ]),
                 'fotos' => $publicacion->fotos,
+                // Para la vista previa: si edita un admin, el productor es otro (KAN-320).
+                'usuario' => $publicacion->usuario->only(['id', 'name', 'socio_validado']),
             ],
             'categorias' => Categoria::orderBy('nombre')->get(['id', 'nombre']),
             'limites_fotos' => Configuracion::limitesFotos(),

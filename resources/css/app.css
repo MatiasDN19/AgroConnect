@@ -176,3 +176,33 @@
         padding-bottom: var(--alto-barra-fija);
     }
 }
+
+/* Publicar en pasos (KAN-320): el paso nuevo entra desde el lado al que se avanza. */
+.paso-adelante {
+    animation: paso-desde-derecha 0.2s ease-out;
+}
+
+.paso-atras {
+    animation: paso-desde-izquierda 0.2s ease-out;
+}
+
+@keyframes paso-desde-derecha {
+    from {
+        opacity: 0;
+        transform: translateX(1.5rem);
+    }
+}
+
+@keyframes paso-desde-izquierda {
+    from {
+        opacity: 0;
+        transform: translateX(-1.5rem);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .paso-adelante,
+    .paso-atras {
+        animation: none;
+    }
+}
