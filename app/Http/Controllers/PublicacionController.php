@@ -128,9 +128,10 @@ class PublicacionController extends Controller
     }
 
     /**
-     * Display the specified publication.
+     * Detalle de la publicación. Sin cuenta se ven solo las activas, sin el teléfono
+     * del productor ni los nombres de quienes reseñaron (KAN-321).
      */
-    public function show(Request $request, Publicacion $publicacion): InertiaResponse
+    public function show(Request $request, Publicacion $publicacion): InertiaResponse|RedirectResponse
     {
         $user = $request->user();
         $esDuenioOAdmin = $user && ($user->id === $publicacion->usuario_id || $user->esAdmin());
@@ -143,6 +144,16 @@ class PublicacionController extends Controller
         // Si la publicación está bloqueada y quien consulta no es dueño ni admin, responder 404 (KAN-249).
         if ($publicacion->estado === Publicacion::ESTADO_BLOQUEADA && ! $esDuenioOAdmin) {
             abort(404);
+        }
+
+        if (! $user) {
+            // Las que no están activas siguen pidiendo la sesión, como antes.
+            if (! $publicacion->esVisibleSinCuenta()) {
+                return redirect()->guest(route('login'));
+            }
+
+            // Si entra o se registra desde acá, vuelve a esta publicación.
+            redirect()->setIntendedUrl($request->url());
         }
 
         $publicacion->load([
@@ -165,26 +176,23 @@ class PublicacionController extends Controller
 
         // Denuncia del usuario logueado sobre esta publicación (KAN-65), para que el detalle
         // muestre "ya la denunciaste" en vez del formulario. Solo estado y fecha: nada más hace falta.
-        $miDenuncia = $publicacion->denuncias()
-            ->where('usuario_id', $request->user()->id)
+        $miDenuncia = ! $user ? null : $publicacion->denuncias()
+            ->where('usuario_id', $user->id)
             ->first(['estado', 'created_at']);
 
         // Última solicitud de compra del usuario logueado sobre esta publicación (KAN-116),
         // para mostrar en qué quedó en vez del botón. La última porque, si le rechazaron
         // una, puede volver a solicitar. Solo estado y fecha.
-        $miSolicitud = $publicacion->solicitudesCompra()
-            ->where('usuario_id', $request->user()->id)
+        $miSolicitud = ! $user ? null : $publicacion->solicitudesCompra()
+            ->where('usuario_id', $user->id)
             ->latest()
             ->latest('id')
             ->first(['estado', 'created_at']);
 
         // Si la publicación está marcada como favorita por el usuario logueado (KAN-247).
-        $esFavorito = $publicacion->favoritos()
-            ->where('usuario_id', $request->user()->id)
+        $esFavorito = $user && $publicacion->favoritos()
+            ->where('usuario_id', $user->id)
             ->exists();
-
-        $user = $request->user();
-        $esDuenioOAdmin = $user && ($user->id === $publicacion->usuario_id || $user->esAdmin());
 
         // Distancia en km entre el usuario que mira y el productor (KAN-272)
         $productor = $publicacion->usuario;
@@ -192,7 +200,11 @@ class PublicacionController extends Controller
 
         // Ocultar las coordenadas exactas de la chacra del productor (KAN-272)
         if ($productor) {
-            $productor->makeHidden(['email', 'lat', 'lng']);
+            $productor->makeHidden(['email', 'lat', 'lng', ...($user ? [] : ['telefono'])]);
+        }
+
+        if (! $user) {
+            $publicacion->resenas->each->makeHidden(['usuario', 'usuario_id']);
         }
 
         return Inertia::render('Publicaciones/Show', [
@@ -202,6 +214,9 @@ class PublicacionController extends Controller
             'mi_denuncia' => $miDenuncia,
             'mi_solicitud' => $miSolicitud,
             'es_favorito' => $esFavorito,
+            'mas_del_productor' => $this->publicacionService->masDelProductor($publicacion),
+        ])->withViewData([
+            'vistaPrevia' => $publicacion->esVisibleSinCuenta() ? $publicacion->vistaPrevia() : null,
         ]);
     }
 

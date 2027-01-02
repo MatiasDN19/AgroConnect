@@ -7,7 +7,22 @@
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
 
         <!-- Lo que muestran los buscadores debajo del título (KAN-325) -->
-        <meta name="description" content="AgroConnect es el marketplace del Consorcio Productivo de Laguna Naineck, Formosa: comprale directo a los productores de la zona, sin intermediarios.">
+        @isset($vistaPrevia)
+            <meta name="description" content="{{ $vistaPrevia['descripcion'] }}">
+
+            <!-- Lo que muestra WhatsApp al compartir una publicación (KAN-321) -->
+            <meta property="og:type" content="website">
+            <meta property="og:site_name" content="AgroConnect">
+            <meta property="og:title" content="{{ $vistaPrevia['titulo'] }}">
+            <meta property="og:description" content="{{ $vistaPrevia['descripcion'] }}">
+            <meta property="og:image" content="{{ $vistaPrevia['imagen'] }}">
+            <meta property="og:url" content="{{ $vistaPrevia['url'] }}">
+
+            <!-- Se comparten por link, pero no aparecen en Google: tienen el nombre del productor. -->
+            <meta name="robots" content="noindex">
+        @else
+            <meta name="description" content="AgroConnect es el marketplace del Consorcio Productivo de Laguna Naineck, Formosa: comprale directo a los productores de la zona, sin intermediarios.">
+        @endisset
 
         <!-- Ícono de la pestaña. El .ico es para navegadores viejos y el .png, para
              cuando se guarda la web en la pantalla de inicio del celular. -->

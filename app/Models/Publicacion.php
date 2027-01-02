@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 #[Fillable([
     'usuario_id',
@@ -53,6 +54,33 @@ class Publicacion extends Model
     public function estaBloqueada(): bool
     {
         return $this->estado === self::ESTADO_BLOQUEADA;
+    }
+
+    /**
+     * Sin cuenta se ven solo las activas de productores habilitados.
+     */
+    public function esVisibleSinCuenta(): bool
+    {
+        return ! $this->trashed()
+            && $this->estado === self::ESTADO_ACTIVA
+            && ! User::whereKey($this->usuario_id)->value('inhabilitado');
+    }
+
+    /**
+     * Lo que muestra WhatsApp (y otras redes) al compartir el link.
+     *
+     * @return array{titulo: string, descripcion: string, imagen: string, url: string}
+     */
+    public function vistaPrevia(): array
+    {
+        $precio = number_format((float) $this->precio, fmod((float) $this->precio, 1) ? 2 : 0, ',', '.');
+
+        return [
+            'titulo' => "{$this->titulo} · \${$precio} por {$this->unidad}",
+            'descripcion' => Str::limit(Str::squish($this->descripcion), 160),
+            'imagen' => $this->fotos->first()?->url ?? asset('apple-touch-icon.png'),
+            'url' => route('publicaciones.show', $this),
+        ];
     }
 
     /** @return BelongsTo<User, $this> */

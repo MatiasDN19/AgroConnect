@@ -552,14 +552,6 @@ test('el listado de publicaciones incluye las relaciones y puntuacion promedio',
 
 // --- Detalle de Publicación (KAN-57) ---
 
-test('los invitados no autenticados son redirigidos al login al intentar ver el detalle de una publicación', function () {
-    $publicacion = Publicacion::factory()->create();
-
-    $response = $this->get(route('publicaciones.show', $publicacion));
-
-    $response->assertRedirect(route('login'));
-});
-
 test('cualquier usuario autenticado puede acceder al detalle de una publicación', function (string $rol) {
     $usuario = User::factory()->create(['rol' => $rol]);
     $publicacion = Publicacion::factory()->create();

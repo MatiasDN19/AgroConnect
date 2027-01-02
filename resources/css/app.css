@@ -167,3 +167,12 @@
         transform: none;
     }
 }
+
+/* Barra fija de abajo en el detalle de la publicación (KAN-321), solo en el celu:
+   deja lugar para que no tape el pie ni los avisos flotantes. */
+@media (max-width: 1023px) {
+    body.con-barra-fija {
+        --alto-barra-fija: 4.5rem;
+        padding-bottom: var(--alto-barra-fija);
+    }
+}

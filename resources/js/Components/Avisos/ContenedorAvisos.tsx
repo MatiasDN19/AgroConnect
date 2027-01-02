@@ -51,7 +51,7 @@ export default function ContenedorAvisos({
     return (
         <section
             aria-label="Avisos"
-            className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-stretch px-1 pb-1.5 sm:items-end sm:px-3 sm:pb-3"
+            className="pointer-events-none fixed inset-x-0 bottom-[var(--alto-barra-fija,0px)] z-[60] flex flex-col items-stretch px-1 pb-1.5 sm:items-end sm:px-3 sm:pb-3"
         >
             {avisos.map((aviso) => (
                 <AvisoFlotante key={aviso.id} aviso={aviso} />
